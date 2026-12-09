@@ -16,6 +16,19 @@ The upstream multiple-plate scene, slice, and export workflow replaces the earli
 
 Acceptance requires the checks in [the Phase 0.5 record](upstream-0.1.17-acceptance.md) to be performed and recorded, followed by explicit user acceptance. A completed build or a matching mockup alone does not complete the phase.
 
+## Local Linux bring-up
+
+On 2026-10-25 the user authorized Linux porting “at least for this system”. This
+permits local Fedora 44 x86_64 build and runtime work on the existing unpublished
+0.4.3 / stickninja r3 candidate, retaining upstream baseline 0.1.17, fork identity,
+and manual updates. It does not accept Phase 0.5, authorize Support Studio Stage 4,
+authorize a version bump, or authorize a release. Historical Windows evidence
+and Support Studio Stages 1–3 acceptance keep their original scope.
+
+The [Linux bring-up record](linux-port-acceptance.md) separates completed checks
+from pending native, desktop, and hardware checks. This is local validation;
+broader Linux distribution support and distributable packages remain unverified.
+
 ## Support Studio tools sequence
 
 On 2026-10-16 the user separately authorized starting Support Studio bracing on the integration candidate and approved the following order. This authorization does not accept Phase 0.5 or authorize a release. The package remains an unpublished test candidate, now 0.4.3/r3 at the user's request; its Windows x64/NSIS build and normal installation passed, with r3 confirmed by native About and normal-process identity. Complete each stage's checks and obtain explicit user acceptance before beginning the next stage, except for the explicit combined-review authorization below.

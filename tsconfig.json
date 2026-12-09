@@ -32,6 +32,7 @@
   ],
   "exclude": [
     "node_modules",
+    "builds",
     "2. Backup",
     "rust/target",
     "rust/**/target",

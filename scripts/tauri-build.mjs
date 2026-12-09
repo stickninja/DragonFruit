@@ -73,9 +73,8 @@ function resolveDefaultTargetTriple() {
 
 const npxCmd = process.platform === "win32" ? "npx.cmd" : "npx";
 
-// --bundles none is a script-level sentinel meaning "compile only; let Tauri
-// use its configured defaults without an explicit --bundles flag". Tauri itself
-// does not accept "none" as a bundle type and will error if it is forwarded.
+// Tauri does not accept "none" as a bundle type. Strip the wrapper sentinel
+// first, retaining the existing default-bundle behavior outside Linux.
 const bundlesIdx = passThroughArgs.indexOf("--bundles");
 const bundlesValue = bundlesIdx !== -1 ? passThroughArgs[bundlesIdx + 1] : null;
 const noBundles = bundlesValue === "none";
@@ -89,7 +88,7 @@ const explicitTargetIdx = filteredPassThroughArgs.indexOf("--target");
 const explicitTarget =
   explicitTargetIdx !== -1
     ? filteredPassThroughArgs[explicitTargetIdx + 1]
-    : (process.env.CARGO_BUILD_TARGET ?? null);
+    : (process.env.CARGO_BUILD_TARGET || null);
 
 // Everything below keys off the target this build produces artifacts FOR, not
 // the host it runs on: an explicit --target has to win, otherwise the bundle
@@ -98,9 +97,17 @@ const targetTriple = isUniversal
   ? "universal-apple-darwin"
   : (explicitTarget ?? resolveDefaultTargetTriple());
 const targetsLinux = targetTriple?.includes("linux") ?? false;
+// On Linux the compile-only shorthand must also suppress downstream packaging.
+if (targetsLinux && noBundles) filteredPassThroughArgs.push("--no-bundle");
+const compileOnly = filteredPassThroughArgs.includes("--no-bundle");
 // Flatpak packaging is the exception: producing Linux artifacts is one thing,
 // running flatpak-builder from a non-Linux host is another.
-const canBuildFlatpak = targetsLinux && process.platform === "linux";
+const tauriConfig = JSON.parse(readFileSync(path.join(repoRoot, "src-tauri", "tauri.conf.json"), "utf8"));
+// The inherited manifest installs the official app ID. Never package the fork
+// under that identity; its Linux packaging needs a separate acceptance pass.
+const canBuildFlatpak = targetsLinux && process.platform === "linux"
+  && !compileOnly && process.env.DF_SKIP_LOCAL_FLATPAK !== "1"
+  && tauriConfig.identifier === "org.openresinalliance.dragonfruit";
 
 const cmdArgs = ["tauri", "build", ...filteredPassThroughArgs];
 const hasBundlesArg = filteredPassThroughArgs.includes("--bundles");
@@ -124,7 +131,7 @@ if (process.platform === "darwin" && skipAppex) {
 }
 
 if (targetsLinux) {
-  if (process.env.DF_SKIP_LOCAL_FLATPAK !== "1" && !hasBundlesArg && !noBundles) {
+  if (process.env.DF_SKIP_LOCAL_FLATPAK !== "1" && !hasBundlesArg && !compileOnly) {
     cmdArgs.push("--bundles", "deb,rpm");
   }
   // Backend selection is unconditional on Linux and deliberately sits OUTSIDE
@@ -152,6 +159,19 @@ const tauriEnv = {
     : {}),
 };
 
+// Use exactly this invocation's output, including --debug and --target builds.
+// Hand it to the bundle hook as well as the post-build runtime staging step.
+if (targetsLinux) {
+  const targetRoot = process.env.CARGO_TARGET_DIR
+    ? path.resolve(repoRoot, "src-tauri", process.env.CARGO_TARGET_DIR)
+    : path.join(repoRoot, "src-tauri", "target");
+  tauriEnv.DF_LINUX_BUILD_DIR = path.join(
+    targetRoot,
+    ...(explicitTarget ? [explicitTarget] : []),
+    filteredPassThroughArgs.includes("--debug") ? "debug" : "release",
+  );
+}
+
 // On Windows, .cmd files cannot be spawned directly — they require the shell
 // (cmd.exe) to execute them.
 const result = spawnSync(npxCmd, cmdArgs, {
@@ -159,6 +179,15 @@ const result = spawnSync(npxCmd, cmdArgs, {
   shell: process.platform === "win32",
   env: tauriEnv,
 });
+
+if (targetsLinux && result.status === 0) {
+  const staged = spawnSync("bash", ["scripts/bundle-cef-libs.sh"], {
+    cwd: repoRoot,
+    stdio: "inherit",
+    env: tauriEnv,
+  });
+  if (staged.status !== 0) process.exit(staged.status ?? 1);
+}
 
 // ── macOS post-build: check the QuickLook extension is in the bundle ─────────
 // Tauri embeds it (tauri.macos.conf.json); this only checks the result, with
@@ -216,6 +245,7 @@ if (canBuildFlatpak) {
     const cefResult = spawnSync("bash", ["scripts/bundle-cef-libs.sh"], {
       cwd: repoRoot,
       stdio: "pipe",
+      env: tauriEnv,
     });
     // Which CEF got staged is the first thing to check when a build starts
     // with the wrong libcef, so keep it in the CI log.

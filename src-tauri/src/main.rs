@@ -4401,6 +4401,10 @@ fn main() {
     };
 
     let builder = tauri::Builder::default();
+    // The pinned CEF runtime predates the Chromium 151 first-run fix:
+    // https://github.com/tauri-apps/tauri/pull/15980 (Linux exit code 28).
+    #[cfg(all(target_os = "linux", feature = "tauri-cef"))]
+    let builder = builder.command_line_args([("--no-first-run", None::<String>)]);
     #[cfg(feature = "logging")]
     let builder = builder.plugin(log_plugin);
     let builder = builder.setup(|app| {

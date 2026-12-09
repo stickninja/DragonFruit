@@ -1,93 +1,37 @@
 #!/bin/bash
-# bundle-cef-libs.sh — Copy CEF shared libraries next to the binary so Tauri's
-# AppImage bundler picks them up. Called via beforeBundleCommand in
-# tauri.linux.conf.json.
-#
-# Tauri's AppImage sets LD_LIBRARY_PATH to include the binary directory,
-# so placing .so files alongside dragonfruit-desktop is sufficient.
-
+# Stage the selected Linux build's CEF runtime beside its configured binary.
+# Used by Tauri's bundle hook and by tauri-build.mjs after compile-only builds.
 set -euo pipefail
 
-BINARY_NAME="dragonfruit-desktop"
+cd "$(dirname "$0")/.."
+BINARY_NAME=$(node -p "require('./src-tauri/tauri.conf.json').mainBinaryName || 'dragonfruit-desktop'")
+BINARY_DIR="${DF_LINUX_BUILD_DIR:-${CARGO_TARGET_DIR:-src-tauri/target}/${CARGO_BUILD_TARGET:+${CARGO_BUILD_TARGET}/}release}"
 
-declare -a CANDIDATE_DIRS=()
-
-# Prefer explicit target when provided.
-if [ -n "${CARGO_BUILD_TARGET:-}" ] && [ -d "src-tauri/target/${CARGO_BUILD_TARGET}/release" ]; then
-    CANDIDATE_DIRS+=("src-tauri/target/${CARGO_BUILD_TARGET}/release")
+if [ ! -d "$BINARY_DIR" ]; then
+    echo "[bundle-cef-libs] Build directory not found: $BINARY_DIR" >&2
+    exit 1
 fi
 
-# Keep the historical default path in the candidate set.
-if [ -d "src-tauri/target/release" ]; then
-    CANDIDATE_DIRS+=("src-tauri/target/release")
-fi
-
-# Also scan target-triple release dirs (covers --target builds in CI).
-for dir in src-tauri/target/*/release; do
-    [ -d "$dir" ] || continue
-    CANDIDATE_DIRS+=("$dir")
-done
-
-if [ ${#CANDIDATE_DIRS[@]} -eq 0 ]; then
-    echo "[bundle-cef-libs] No release directories found — skipping"
-    exit 0
-fi
-
-# Pick directory that contains the built binary if possible.
-BINARY_DIR=""
-for dir in "${CANDIDATE_DIRS[@]}"; do
-    if [ -f "$dir/$BINARY_NAME" ]; then
-        BINARY_DIR="$dir"
-        break
+# cef-dll-sys already copies its exact linked runtime into the build directory.
+# Preserve that copy rather than replacing it from a different cached version.
+if [ ! -f "$BINARY_DIR/libcef.so" ]; then
+    # Older cef-dll-sys versions only leave the distribution in their OUT_DIR.
+    # Search this build tree only: another target/profile may use a different CEF.
+    CEF_OUT=$(find "$BINARY_DIR/build" -path '*/cef-dll-sys-*/out/*/libcef.so' -type f -print0 2>/dev/null \
+        | xargs -0 -r ls -t 2>/dev/null | head -1) || true
+    if [ -z "${CEF_OUT:-}" ]; then
+        echo "[bundle-cef-libs] No CEF runtime found in $BINARY_DIR" >&2
+        exit 1
     fi
-done
-
-# Fall back to first candidate if binary not found yet.
-if [ -z "$BINARY_DIR" ]; then
-    BINARY_DIR="${CANDIDATE_DIRS[0]}"
-fi
-
-# A restored CI cache can hold several cef-dll-sys build dirs, one per CEF
-# version the cache has seen. `find` order is arbitrary, so take the one whose
-# libcef.so was written last: that is the CEF this build linked against.
-# Shipping an older libcef aborts at startup with "unsupported CEF API version".
-newest_cef_out() {
-    local lib
-    lib=$(find "$1" -path '*/cef-dll-sys-*/out/cef_linux_x86_64/libcef.so' -type f -print0 2>/dev/null \
-        | xargs -0 -r ls -t 2>/dev/null | head -1)
-    [ -n "$lib" ] && dirname "$lib"
-    return 0
-}
-
-CEF_OUT=$(newest_cef_out "$BINARY_DIR/build")
-
-if [ -z "$CEF_OUT" ]; then
-    # Fallback: scan other candidate release/build trees.
-    for dir in "${CANDIDATE_DIRS[@]}"; do
-        CEF_OUT=$(newest_cef_out "$dir/build")
-        if [ -n "$CEF_OUT" ]; then
-            break
-        fi
+    CEF_OUT=$(dirname "$CEF_OUT")
+    shopt -s nullglob
+    for file in "$CEF_OUT"/*.so "$CEF_OUT"/*.bin "$CEF_OUT"/*.dat "$CEF_OUT"/*.pak \
+        "$CEF_OUT"/vk_swiftshader_icd.json "$CEF_OUT"/chrome-sandbox; do
+        [ -f "$file" ] && cp -a "$file" "$BINARY_DIR/"
     done
+    if [ -d "$CEF_OUT/locales" ]; then
+        cp -a "$CEF_OUT/locales" "$BINARY_DIR/"
+    fi
 fi
 
-if [ -z "$CEF_OUT" ]; then
-    echo "[bundle-cef-libs] No CEF output directory found — skipping (wry build?)"
-    exit 0
-fi
-
-echo "[bundle-cef-libs] Staging CEF libs from: $CEF_OUT"
-echo "[bundle-cef-libs] Destination binary dir: $BINARY_DIR"
-
-# .so files are required for CEF runtime
-cp -av "$CEF_OUT"/*.so "$BINARY_DIR/"
-
-# Resource files (ICU data, V8 snapshots, Chromium paks, locales)
-cp -av "$CEF_OUT"/*.bin "$BINARY_DIR/" 2>/dev/null || true
-cp -av "$CEF_OUT"/*.dat "$BINARY_DIR/" 2>/dev/null || true
-cp -av "$CEF_OUT"/*.pak "$BINARY_DIR/" 2>/dev/null || true
-if [ -d "$CEF_OUT/locales" ]; then
-    cp -av "$CEF_OUT/locales" "$BINARY_DIR/"
-fi
-
-echo "[bundle-cef-libs] Done — CEF libs staged for AppImage bundling"
+echo "[bundle-cef-libs] CEF runtime ready beside $BINARY_DIR/$BINARY_NAME"
