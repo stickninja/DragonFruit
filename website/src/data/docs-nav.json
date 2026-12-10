@@ -1,6 +1,7 @@
 {
   "exclude": [
-    "internal"
+    "internal",
+    "releases"
   ],
   "items": [
     {
@@ -669,6 +670,26 @@
             }
           ]
         }
+      ]
+    },
+    {
+      "label": "Fork",
+      "items": [
+        { "label": "Fork Roadmap", "slug": "fork-roadmap" },
+        { "label": "Fork Build Versioning", "slug": "dev/fork-builds" },
+        { "label": "Upstream 0.3.3 Acceptance", "slug": "upstream-0.3.3-acceptance" },
+        { "label": "Upstream 0.1.17 Acceptance", "slug": "upstream-0.1.17-acceptance" },
+        { "label": "Local Linux Bring-up", "slug": "linux-port-acceptance" },
+        { "label": "Support Studio Bracing Acceptance", "slug": "support-studio-bracing-acceptance" },
+        { "label": "Support Studio Cluster Acceptance", "slug": "support-studio-cluster-acceptance" },
+        { "label": "Support Studio Grid Acceptance", "slug": "support-studio-grid-acceptance" },
+        { "label": "Phase 0.1 Acceptance", "slug": "phase-1-acceptance" },
+        { "label": "Phase 0.2 Acceptance", "slug": "phase-2-acceptance" },
+        { "label": "Phase 0.2 Screenshots", "slug": "phase-2-screenshots" },
+        { "label": "Phase 0.3 Acceptance", "slug": "phase-3-acceptance" },
+        { "label": "Phase 0.3 Screenshots", "slug": "phase-3-screenshots" },
+        { "label": "Phase 0.4 Acceptance", "slug": "phase-4-acceptance" },
+        { "label": "Phase 0.4 Screenshots", "slug": "phase-4-screenshots" }
       ]
     }
   ]

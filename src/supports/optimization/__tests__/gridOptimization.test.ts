@@ -116,7 +116,7 @@ test('a reused Grid first span starts at its new knee and preserves later joints
     const original = getSnapshot();
     try {
         const binary = await serializeVoxlDocumentV2({ ...testInput(['model']), supports: buildSupportExportFromStores(proposal.snapshot) }, new Map());
-        loadFromImportFormat(parseVoxlBinaryV2(binary).document.supports);
+        loadFromImportFormat((await parseVoxlBinaryV2(binary)).document.supports);
         assert.deepEqual(getSnapshot().trunks.a.segments, trunk.segments);
         assert.deepEqual(getSnapshot().trunks.a.contactCone, trunk.contactCone);
     } finally { setSnapshot(original); }
@@ -469,7 +469,7 @@ test('real binary VOXL roundtrip retains grid roots, exact contacts and dependen
     assert.equal(proposal.changedCount, 2);
     try {
         const binary = await serializeVoxlDocumentV2({ ...testInput(['model']), supports: buildSupportExportFromStores(proposal.snapshot) }, new Map());
-        loadFromImportFormat(parseVoxlBinaryV2(binary).document.supports);
+        loadFromImportFormat((await parseVoxlBinaryV2(binary)).document.supports);
         const loaded = getSnapshot();
         for (const id of ['a', 'b']) {
             assert.deepEqual(loaded.roots[`root-${id}`], proposal.snapshot.roots[`root-${id}`]);

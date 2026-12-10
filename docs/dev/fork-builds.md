@@ -2,9 +2,9 @@
 
 This fork retains a separate installed app identity while integrating upstream code. `package.json` is the source for three distinct values:
 
-- `version` is the monotonic package version. `scripts/sync-app-version.mjs` copies it into the Tauri bundle and Rust package. The current 0.1.17 integration candidate uses 0.4.3 so it can upgrade earlier fork packages, including 0.4.2.
-- `upstreamVersion` identifies the upstream code baseline, currently 0.1.17.
-- `forkRevision` identifies a fork design iteration on that baseline. The current candidate UI combines these as `0.1.17 · stickninja r3`.
+- `version` is the monotonic package version. `scripts/sync-app-version.mjs` copies it into the Tauri bundle and Rust package. The current `v0.3.3` (+ PR `#1136`) parity candidate uses `0.4.3`, retaining continuity with earlier `0.4.x` fork packages, including `0.4.2`.
+- `upstreamVersion` identifies the upstream code baseline, currently `0.3.3`.
+- `forkRevision` identifies a fork design iteration on that baseline, currently `1`. The current candidate UI combines these as `0.3.3 · stickninja r1`.
 
 `next.config.ts` exposes the values to the frontend. `src/config/forkVersion.ts` forms the shared display label used by the About panel and empty-scene welcome screen, while copied build diagnostics retain the internal package version. Bump `version` for each installable upgrade; change `upstreamVersion` only when the baseline changes, and increment `forkRevision` when shipping another fork iteration on the same baseline. Do not let a sync script copy the display version into a package manifest.
 
@@ -29,7 +29,7 @@ tuning. Earlier r2/package 0.4.2 evidence retains its historical identity. This
 remains an unpublished candidate; Phase 0.5 overall is unaccepted, and no public
 release or next-stage implementation is authorized.
 
-The bundle uses `io.github.stickninja.dragonfruit`, `DragonFruit (stickninja)`, and `dragonfruit-stickninja`. Its Windows bundle omits official `.voxl` association and COM registration. Updates remain manual through the fork releases page; no upstream updater key or feed is configured. The integration acceptance record is [Phase 0.5](../upstream-0.1.17-acceptance.md), and the release boundary is in the [fork roadmap](../fork-roadmap.md).
+The bundle uses `io.github.stickninja.dragonfruit`, `DragonFruit (stickninja)`, and `dragonfruit-stickninja`. Its Windows bundle omits official `.voxl` association and COM registration. Updates remain manual through the fork releases page; no upstream updater key or feed is configured. The current Phase 0.5 parity acceptance record is [Upstream 0.3.3 parity acceptance](../upstream-0.3.3-acceptance.md) (superseding the earlier [0.1.17 record](../upstream-0.1.17-acceptance.md)), and the release boundary is in the [fork roadmap](../fork-roadmap.md).
 
 ## Local build storage
 

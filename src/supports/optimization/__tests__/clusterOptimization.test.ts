@@ -70,7 +70,7 @@ test('a reused first span clears its old base joint while preserving later joint
     const original = getSnapshot();
     try {
         const binary = await serializeVoxlDocumentV2({ ...testInput(['model']), supports: buildSupportExportFromStores(proposal.snapshot) }, new Map());
-        loadFromImportFormat(parseVoxlBinaryV2(binary).document.supports);
+        loadFromImportFormat((await parseVoxlBinaryV2(binary)).document.supports);
         assert.deepEqual(getSnapshot().branches.a.segments, branch.segments);
         assert.deepEqual(getSnapshot().branches.a.contactCone, branch.contactCone);
     } finally { setSnapshot(original); }
@@ -351,7 +351,7 @@ test('real binary VOXL save and import retain graft, contact geometry, remapped 
     try {
         const data = { ...testInput(['model']), supports: buildSupportExportFromStores(result.snapshot) };
         const binary = await serializeVoxlDocumentV2(data, new Map());
-        const parsed = parseVoxlBinaryV2(binary).document;
+        const parsed = (await parseVoxlBinaryV2(binary)).document;
         loadFromImportFormat(parsed.supports);
         const loaded = getSnapshot();
         assert.equal(Object.keys(loaded.trunks).length, 1);

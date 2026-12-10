@@ -9,8 +9,11 @@ import { messages as de } from '@/locales/de.js';
 import { messages as fr } from '@/locales/fr.js';
 import { messages as sk } from '@/locales/sk.js';
 import { messages as cs } from '@/locales/cs.js';
+import { messages as pt } from '@/locales/pt.js';
+import { messages as it } from '@/locales/it.js';
+import { messages as nl } from '@/locales/nl.js';
 
-const catalogs: Record<Locale, Messages> = { en, es, de, fr, sk, cs };
+const catalogs: Record<Locale, Messages> = { en, es, de, fr, sk, cs, pt, it, nl };
 
 // These are the Stage 1 messages added to AutoBracingSettingsCard. Resolve only
 // their compact production IDs: macro stubs and dev source-message fallbacks

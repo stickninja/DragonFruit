@@ -523,13 +523,13 @@
         "waitTimeAfterCureSec": 0,
         "waitTimeAfterLiftSec": 0,
         "projectorPwmPercent": 100,
-        "bottomLayerProjectorPwmPercent": 100,
         "bottomLiftDistance2Mm": 4,
         "bottomLiftSpeed2MmMin": 180,
         "bottomRetractSpeed2MmMin": 60,
         "liftDistance2Mm": 4,
         "liftSpeed2MmMin": 240,
-        "retractSpeed2MmMin": 60
+        "retractSpeed2MmMin": 60,
+        "bottomProjectorPwmPercent": 100
       }
     },
     "dither_enabled": true,
@@ -658,13 +658,13 @@
         "waitTimeAfterCureSec": 0,
         "waitTimeAfterLiftSec": 0,
         "projectorPwmPercent": 100,
-        "bottomLayerProjectorPwmPercent": 100,
         "bottomLiftDistance2Mm": 4,
         "bottomLiftSpeed2MmMin": 180,
         "bottomRetractSpeed2MmMin": 60,
         "liftDistance2Mm": 4,
         "liftSpeed2MmMin": 240,
-        "retractSpeed2MmMin": 60
+        "retractSpeed2MmMin": 60,
+        "bottomProjectorPwmPercent": 100
       }
     },
     "dither_enabled": false,
@@ -793,13 +793,13 @@
         "waitTimeAfterCureSec": 0,
         "waitTimeAfterLiftSec": 0,
         "projectorPwmPercent": 100,
-        "bottomLayerProjectorPwmPercent": 100,
         "bottomLiftDistance2Mm": 4,
         "bottomLiftSpeed2MmMin": 180,
         "bottomRetractSpeed2MmMin": 60,
         "liftDistance2Mm": 4,
         "liftSpeed2MmMin": 240,
-        "retractSpeed2MmMin": 60
+        "retractSpeed2MmMin": 60,
+        "bottomProjectorPwmPercent": 100
       }
     },
     "dither_enabled": false,
@@ -928,7 +928,8 @@
         "waitTimeBeforeCureSec": 0,
         "waitTimeAfterCureSec": 0,
         "waitTimeAfterLiftSec": 0,
-        "projectorPwmPercent": 100
+        "projectorPwmPercent": 100,
+        "bottomProjectorPwmPercent": 100
       }
     },
     "dither_enabled": true,
@@ -1057,7 +1058,8 @@
         "waitTimeBeforeCureSec": 0,
         "waitTimeAfterCureSec": 0,
         "waitTimeAfterLiftSec": 0,
-        "projectorPwmPercent": 100
+        "projectorPwmPercent": 100,
+        "bottomProjectorPwmPercent": 100
       }
     },
     "dither_enabled": true,
@@ -1186,7 +1188,8 @@
         "waitTimeBeforeCureSec": 0,
         "waitTimeAfterCureSec": 0,
         "waitTimeAfterLiftSec": 0,
-        "projectorPwmPercent": 100
+        "projectorPwmPercent": 100,
+        "bottomProjectorPwmPercent": 100
       }
     },
     "dither_enabled": true,
@@ -1318,7 +1321,8 @@
         "waitTimeBeforeCureSec": 0,
         "waitTimeAfterCureSec": 0,
         "waitTimeAfterLiftSec": 0,
-        "projectorPwmPercent": 100
+        "projectorPwmPercent": 100,
+        "bottomProjectorPwmPercent": 100
       }
     },
     "dither_enabled": true,
@@ -1450,7 +1454,8 @@
         "waitTimeBeforeCureSec": 0,
         "waitTimeAfterCureSec": 0,
         "waitTimeAfterLiftSec": 0,
-        "projectorPwmPercent": 100
+        "projectorPwmPercent": 100,
+        "bottomProjectorPwmPercent": 100
       }
     },
     "dither_enabled": true,
@@ -1582,7 +1587,8 @@
         "waitTimeBeforeCureSec": 0,
         "waitTimeAfterCureSec": 0,
         "waitTimeAfterLiftSec": 0,
-        "projectorPwmPercent": 100
+        "projectorPwmPercent": 100,
+        "bottomProjectorPwmPercent": 100
       }
     },
     "dither_enabled": true,
@@ -2085,7 +2091,7 @@
         "name": "DragonFruit"
       },
       "printer": {
-        "name": "Athena II 16K · 8-bit",
+        "name": "Athena II 16K \u00b7 8-bit",
         "resolutionX": 15120,
         "resolutionY": 6230,
         "buildVolumeMm": {
@@ -2200,7 +2206,7 @@
         "name": "DragonFruit"
       },
       "printer": {
-        "name": "Athena II 16K · 8-bit",
+        "name": "Athena II 16K \u00b7 8-bit",
         "resolutionX": 15120,
         "resolutionY": 6230,
         "buildVolumeMm": {
@@ -2315,7 +2321,7 @@
         "name": "DragonFruit"
       },
       "printer": {
-        "name": "Athena II 16K · 8-bit",
+        "name": "Athena II 16K \u00b7 8-bit",
         "resolutionX": 15120,
         "resolutionY": 6230,
         "buildVolumeMm": {
@@ -2430,7 +2436,7 @@
         "name": "DragonFruit"
       },
       "printer": {
-        "name": "Athena II 16K · 3-bit",
+        "name": "Athena II 16K \u00b7 3-bit",
         "resolutionX": 15136,
         "resolutionY": 6230,
         "buildVolumeMm": {
@@ -2545,7 +2551,7 @@
         "name": "DragonFruit"
       },
       "printer": {
-        "name": "Athena II 16K · 3-bit",
+        "name": "Athena II 16K \u00b7 3-bit",
         "resolutionX": 15136,
         "resolutionY": 6230,
         "buildVolumeMm": {
@@ -2660,7 +2666,7 @@
         "name": "DragonFruit"
       },
       "printer": {
-        "name": "Athena II 16K · 3-bit",
+        "name": "Athena II 16K \u00b7 3-bit",
         "resolutionX": 15136,
         "resolutionY": 6230,
         "buildVolumeMm": {
@@ -2851,7 +2857,8 @@
         "waitTimeBeforeCureSec": 0,
         "waitTimeAfterCureSec": 0,
         "waitTimeAfterLiftSec": 0,
-        "projectorPwmPercent": 100
+        "projectorPwmPercent": 100,
+        "bottomProjectorPwmPercent": 100
       }
     },
     "dither_enabled": true,
@@ -2980,7 +2987,8 @@
         "waitTimeBeforeCureSec": 0,
         "waitTimeAfterCureSec": 0,
         "waitTimeAfterLiftSec": 0,
-        "projectorPwmPercent": 100
+        "projectorPwmPercent": 100,
+        "bottomProjectorPwmPercent": 100
       }
     },
     "dither_enabled": true,
@@ -3109,7 +3117,8 @@
         "waitTimeBeforeCureSec": 0,
         "waitTimeAfterCureSec": 0,
         "waitTimeAfterLiftSec": 0,
-        "projectorPwmPercent": 100
+        "projectorPwmPercent": 100,
+        "bottomProjectorPwmPercent": 100
       }
     },
     "dither_enabled": true,
@@ -3499,7 +3508,8 @@
         "waitTimeBeforeCureSec": 0,
         "waitTimeAfterCureSec": 0,
         "waitTimeAfterLiftSec": 0,
-        "projectorPwmPercent": 100
+        "projectorPwmPercent": 100,
+        "bottomProjectorPwmPercent": 100
       }
     },
     "dither_enabled": true,
@@ -3810,7 +3820,7 @@
         "name": "DragonFruit"
       },
       "printer": {
-        "name": "Athena II 16K · 8-bit",
+        "name": "Athena II 16K \u00b7 8-bit",
         "resolutionX": 15120,
         "resolutionY": 6230,
         "buildVolumeMm": {

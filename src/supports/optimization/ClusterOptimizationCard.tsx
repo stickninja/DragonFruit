@@ -39,7 +39,7 @@ export function ClusterOptimizationCard({ context }: { context: ClusterPreviewCo
     const { _ } = useLingui();
     const fmt = useLocaleFormat();
     const [options, setOptions] = React.useState({ ...DEFAULT_CLUSTER_OPTIMIZATION_OPTIONS });
-    const [error, setError] = React.useState<ClusterPreviewError | null>(null);
+    const [errorState, setErrorState] = React.useState<{ scope: string; error: ClusterPreviewError | null } | null>(null);
     const preview = React.useSyncExternalStore(subscribeClusterPreview, getClusterPreview, getClusterPreview);
     const support = React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
     const selection = useResolvedSelectionState();
@@ -58,15 +58,17 @@ export function ClusterOptimizationCard({ context }: { context: ClusterPreviewCo
     const autoBracingKey = JSON.stringify(context.autoBracingSettings);
     const gridKey = JSON.stringify(context.gridSettings);
 
+    const scopeKey = `${context.modelId ?? ''}\0${context.plateId ?? ''}\0${context.modelPlateId ?? ''}\0${context.isPlateLocked ? '1' : '0'}\0${autoBracingKey}\0${gridKey}\0${plateModelsKey}`;
+    const error = errorState?.scope === scopeKey ? errorState.error : null;
+
     React.useEffect(() => {
         invalidateClusterPreview();
-        setError(null);
-    }, [context.modelId, context.plateId, context.modelPlateId, context.isPlateLocked, autoBracingKey, gridKey, plateModelsKey]);
+    }, [scopeKey]);
     React.useEffect(() => () => cancelClusterPreview(), []);
 
     const updateOptions = (patch: Partial<typeof options>) => {
         invalidateClusterPreview();
-        setError(null);
+        setErrorState(null);
         setOptions((current) => ({ ...current, ...patch }));
     };
 
@@ -117,7 +119,7 @@ export function ClusterOptimizationCard({ context }: { context: ClusterPreviewCo
             </details>
             <div className="flex gap-2">
                 <Button variant="secondary" size="sm" className="flex-1 gap-1.5" disabled={!!selectionError}
-                    onClick={() => setError(previewClusterOptimization(context, options))}>
+                    onClick={() => setErrorState({ scope: scopeKey, error: previewClusterOptimization(context, options) })}>
                     <ScanEye className="h-3.5 w-3.5" />{_(msg`Preview`)}
                 </Button>
                 <Button variant="accent" size="sm" className="flex-1 gap-1.5" disabled={!canApply}

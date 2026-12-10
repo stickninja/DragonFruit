@@ -5,7 +5,6 @@ import { Plural, Trans } from '@lingui/react/macro';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react';
 import { createPortal } from 'react-dom';
-import { Trans } from '@lingui/react/macro';
 import { useEscapeToClose } from '@/hotkeys/useEscapeToClose';
 import { tankMaterialShape, tankMaterialValueMatches, tankMaterialsDisagree } from '@/features/profiles/tankMaterialCompatibility';
 import { AlertTriangle, Box, Check, Crown, Square, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, Edit3, FlaskConical, Frown, ImagePlus, Info, LayoutGrid, Link2, Lock, OctagonAlert, Plus, Printer, RefreshCw, Search, Trash2, Unlock, Upload, Wifi, WifiOff, X } from 'lucide-react';

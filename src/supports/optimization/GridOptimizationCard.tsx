@@ -41,7 +41,7 @@ export function GridOptimizationCard({ context }: { context: GridPreviewContext 
     const { _ } = useLingui();
     const fmt = useLocaleFormat();
     const [options, setOptions] = React.useState({ ...DEFAULT_GRID_OPTIMIZATION_OPTIONS });
-    const [error, setError] = React.useState<GridPreviewError | null>(null);
+    const [errorState, setErrorState] = React.useState<{ scope: string; error: GridPreviewError | null } | null>(null);
     const preview = React.useSyncExternalStore(subscribeGridPreview, getGridPreview, getGridPreview);
     const support = React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
     const selection = useResolvedSelectionState();
@@ -61,15 +61,17 @@ export function GridOptimizationCard({ context }: { context: GridPreviewContext 
     const gridKey = JSON.stringify(context.gridSettings);
     const boundsKey = JSON.stringify(context.plateBounds);
 
+    const scopeKey = `${context.modelId ?? ''}\0${context.plateId ?? ''}\0${context.modelPlateId ?? ''}\0${context.isPlateLocked ? '1' : '0'}\0${autoBracingKey}\0${gridKey}\0${plateModelsKey}\0${boundsKey}`;
+    const error = errorState?.scope === scopeKey ? errorState.error : null;
+
     React.useEffect(() => {
         invalidateGridPreview();
-        setError(null);
-    }, [context.modelId, context.plateId, context.modelPlateId, context.isPlateLocked, autoBracingKey, gridKey, plateModelsKey, boundsKey]);
+    }, [scopeKey]);
     React.useEffect(() => () => cancelGridPreview(), []);
 
     const updateOptions = (patch: Partial<typeof options>) => {
         invalidateGridPreview();
-        setError(null);
+        setErrorState(null);
         setOptions((current) => ({ ...current, ...patch }));
     };
 
@@ -121,7 +123,7 @@ export function GridOptimizationCard({ context }: { context: GridPreviewContext 
             </details>
             <div className="flex gap-2">
                 <Button variant="secondary" size="sm" className="flex-1 gap-1.5" disabled={!!selectionError}
-                    onClick={() => setError(previewGridOptimization(context, options))}>
+                    onClick={() => setErrorState({ scope: scopeKey, error: previewGridOptimization(context, options) })}>
                     <ScanEye className="h-3.5 w-3.5" />{_(msg`Preview`)}
                 </Button>
                 <Button variant="accent" size="sm" className="flex-1 gap-1.5" disabled={!canApply}

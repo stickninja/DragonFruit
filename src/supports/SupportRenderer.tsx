@@ -763,8 +763,12 @@ export const SupportRenderer = forwardRef<THREE.Group, SupportRendererProps>(({ 
     // registry's edges rather than a kickstand-specific store.
     const committedKickstandKnots = useSyncExternalStore(subscribe, getKickstandKnots, getKickstandKnots);
     const committedKickstandRoots = useSyncExternalStore(subscribe, getKickstandRoots, getKickstandRoots);
-    const kickstandKnotsById = useMemo(() => optimizationSnapshot ? getOwnedPrimitives<Knot>('kickstand', 'knots', optimizationSnapshot) : committedKickstandKnots, [optimizationSnapshot, committedKickstandKnots]);
-    const kickstandRootsById = useMemo(() => optimizationSnapshot ? getOwnedPrimitives<Roots>('kickstand', 'roots', optimizationSnapshot) : committedKickstandRoots, [optimizationSnapshot, committedKickstandRoots]);
+    const kickstandKnotsById = useMemo(() => {
+        return optimizationSnapshot ? getOwnedPrimitives<Knot>('kickstand', 'knots', optimizationSnapshot) : committedKickstandKnots;
+    }, [optimizationSnapshot, committedKickstandKnots]);
+    const kickstandRootsById = useMemo(() => {
+        return optimizationSnapshot ? getOwnedPrimitives<Roots>('kickstand', 'roots', optimizationSnapshot) : committedKickstandRoots;
+    }, [optimizationSnapshot, committedKickstandRoots]);
     const activeJointDragPreview = useActiveJointDragPreview();
     const { isActive: isJointCreationActive } = useJointCreationState();
     const { altActive: braceAltActive } = useBracePlacementState();

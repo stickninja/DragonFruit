@@ -88,7 +88,7 @@ for (const [tool, plan] of Object.entries(planners)) {
         const original = getSnapshot();
         try {
             const binary = await serializeVoxlDocumentV2({ ...testInput(['model']), supports: buildSupportExportFromStores(result.snapshot) }, new Map());
-            loadFromImportFormat(parseVoxlBinaryV2(binary).document.supports);
+            loadFromImportFormat((await parseVoxlBinaryV2(binary)).document.supports);
             const restored = getSnapshot().branches.a ?? getSnapshot().trunks.a;
             assert.deepEqual(restored.segments, output.segments);
             assert.deepEqual(restored.contactCone, output.contactCone);
