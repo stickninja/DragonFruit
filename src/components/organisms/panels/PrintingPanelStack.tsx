@@ -8,6 +8,7 @@ import type { PrinterProfile } from '@/features/profiles/profileStore';
 import { registerPanelStack } from '@/components/layout/FloatingPanelStack';
 
 export type PrintingPanelStackProps = {
+  bodyMaxHeight?: string;
   printingArtifact: SliceExportArtifact | null;
   printingOutputSizeLabel: React.ComponentProps<typeof PrintingPanel>['outputSizeLabel'];
   activePrinterProfile: PrinterProfile | null;
@@ -33,6 +34,7 @@ export type PrintingPanelStackProps = {
 
 /** PRINTING-mode floating panel group: the printing summary/actions panel. */
 export function PrintingPanelStack({
+  bodyMaxHeight,
   printingArtifact,
   printingOutputSizeLabel,
   activePrinterProfile,
@@ -59,6 +61,7 @@ export function PrintingPanelStack({
   return (
     <>
       <PrintingPanel
+        bodyMaxHeight={bodyMaxHeight}
         outputName={printingArtifact?.outputName ?? null}
         outputFormat={printingArtifact?.outputName?.split('.').pop() ? `.${printingArtifact.outputName.split('.').pop()}` : null}
         outputSizeLabel={printingOutputSizeLabel}

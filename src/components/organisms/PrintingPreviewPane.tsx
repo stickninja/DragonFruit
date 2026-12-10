@@ -68,6 +68,10 @@ function formatLayerProgress(translate: Translate, layers: string): string {
   return translate(msg({ message: `Layer ${layers}`, comment: 'Print progress on a monitor card, e.g. "Layer 120/450".' }));
 }
 
+function formatCtbModelLayerSuffix(translate: Translate, modelLayerNumber: number, modelLayerCount: number): string {
+  return translate(msg` · Model layer ${modelLayerNumber}/${modelLayerCount}`);
+}
+
 export function PrintingPreviewPane({
   printingPreviewTotalLayers,
   printingSelectedLayer,
@@ -98,10 +102,8 @@ export function PrintingPreviewPane({
   printingPreviewCanvasRef,
   isPrintingSettledCanvasReady,
 }: PrintingPreviewPaneProps) {
-<<<<<<< HEAD
-  const ctbLayer = ctbPreviewLayer(ctbLayerPlan, printingSelectedLayer, 0.05);
-=======
   const { _ } = useLingui();
+  const ctbLayer = ctbPreviewLayer(ctbLayerPlan, printingSelectedLayer, 0.05);
 
   // A native, non-passive listener: React listens to wheel passively, so a
   // preventDefault from onWheel is ignored and the zoom scrolls the page too.
@@ -111,8 +113,6 @@ export function PrintingPreviewPane({
     viewport.addEventListener('wheel', handlePrintingPreviewWheel, { passive: false });
     return () => viewport.removeEventListener('wheel', handlePrintingPreviewWheel);
   }, [printingPreviewViewportRef, handlePrintingPreviewWheel]);
-
->>>>>>> 968a73d9
   return (
     <div
       className="absolute right-0 w-1/2 min-w-0 grid overflow-hidden"
@@ -148,12 +148,10 @@ export function PrintingPreviewPane({
           <Trans>Layer Preview</Trans>
         </div>
         <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-<<<<<<< HEAD
-          Layer {Math.max(1, Math.min(Math.max(1, printingPreviewTotalLayers), printingSelectedLayer))}/{Math.max(1, printingPreviewTotalLayers)}
-          {ctbLayerPlan && (ctbLayer.isDummy ? ' · Startup dummy' : ` · Model layer ${ctbLayer.modelLayerNumber}/${ctbLayerPlan.modelLayerCount}`)}
-=======
           {formatLayerProgress(_, `${Math.max(1, Math.min(Math.max(1, printingPreviewTotalLayers), printingSelectedLayer))}/${Math.max(1, printingPreviewTotalLayers)}`)}
->>>>>>> 968a73d9
+          {ctbLayerPlan && (ctbLayer.isDummy
+            ? <Trans> · Startup dummy</Trans>
+            : formatCtbModelLayerSuffix(_, ctbLayer.modelLayerNumber, ctbLayerPlan.modelLayerCount))}
         </div>
 
         <div

@@ -24,17 +24,11 @@ export type UsePrintingPreviewManagerOptions = {
   activePrinterProfile: PrinterProfile | null | undefined;
   /** Total sliced layers; owned by Home/slicing. */
   printingPreviewTotalLayers: number;
-<<<<<<< HEAD
-  /** Per-layer preview PNG object URLs; owned by Home/slicing loader. */
-  printingLayerPreviewUrls: Array<string | null>;
-  exactLayerPreview?: boolean;
-  deps: React.MutableRefObject<PrintingPreviewManagerDeps>;
-=======
   /** The preview of a layer of the plate on screen, once read; owned by `useSlicedPlates`. */
   layerPreviewUrlAt: (layerNumber: number) => string | null;
   /** The slice of the plate on screen; owned by `useSlicedPlates`. */
   printingArtifact: SliceExportArtifact | null;
->>>>>>> 968a73d9
+  exactLayerPreview?: boolean;
 };
 
 /** Fallback tints when a tank's material has no colour of its own. */
@@ -126,14 +120,9 @@ export function usePrintingPreviewManager({
   scene,
   activePrinterProfile,
   printingPreviewTotalLayers,
-<<<<<<< HEAD
-  printingLayerPreviewUrls,
-  exactLayerPreview = false,
-  deps,
-=======
   layerPreviewUrlAt,
   printingArtifact,
->>>>>>> 968a73d9
+  exactLayerPreview = false,
 }: UsePrintingPreviewManagerOptions) {
   /** The printer's display, in pixels and in millimetres: what a layer image is drawn onto. */
   const printingPreviewTargetResolution = React.useMemo<PreviewTargetResolution>(() => {
@@ -425,17 +414,12 @@ export function usePrintingPreviewManager({
   const selectedPrintingLayerPreviewUrl = React.useMemo(() => {
     if (exactLayerPreview && printingDisplayedLayer !== printingSelectedLayer) return null;
     if (printingDisplayedLayer < 1) return null;
-<<<<<<< HEAD
-    return printingLayerPreviewUrls[printingDisplayedLayer - 1] ?? null;
-  }, [exactLayerPreview, printingSelectedLayer, printingLayerPreviewUrls, printingDisplayedLayer]);
-=======
     if (multiTankPreview?.layer === printingDisplayedLayer) return multiTankPreview.url;
     // While a multi-tank composite is being built, the white single-image mask is
     // not shown: it would flash an uncoloured layer first.
     if (multiTankArtifactPath) return null;
     return layerPreviewUrlAt(printingDisplayedLayer);
-  }, [layerPreviewUrlAt, multiTankArtifactPath, multiTankPreview, printingDisplayedLayer]);
->>>>>>> 968a73d9
+  }, [exactLayerPreview, layerPreviewUrlAt, multiTankArtifactPath, multiTankPreview, printingDisplayedLayer, printingSelectedLayer]);
 
   const isPrintingPngLoaded = React.useMemo(() => {
     if (!selectedPrintingLayerPreviewUrl) return false;

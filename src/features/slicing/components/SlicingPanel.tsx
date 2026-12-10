@@ -15,12 +15,8 @@ import { ScrollableNumberField } from '@/components/ui/scrollableNumberField';
 import { StructuredDialogModal } from '@/components/ui/StructuredDialogModal';
 import { useFloatingPanelCollapse } from '@/components/layout/FloatingPanelStack';
 import { openProfileSettingsModal } from '@/components/settings/profileModalEvents';
-<<<<<<< HEAD
 import { openSettingsModal } from '@/components/settings/settingsModalEvents';
-import { derivePlateOutputPath, joinSliceOutputPath, type PlateSliceScope } from '@/features/slicing/plateSliceNaming';
-=======
 import { joinSliceOutputPath, type PlateSliceScope } from '@/features/slicing/plateSliceNaming';
->>>>>>> 968a73d9
 import { plateNumberPlaceholder } from '@/features/scene/plates/plateMessages';
 import { MaterialAntiAliasingSection, type MaterialDraft } from '@/components/settings/profileFormAtoms';
 import {
@@ -44,17 +40,13 @@ import {
   type SliceExportArtifact,
   type SliceExportResult,
 } from '@/features/slicing/sliceExportOrchestrator';
-<<<<<<< HEAD
-import { resolveOutputFileExtension, resolveSlicingFormatDefinition } from '@/features/slicing/formats/registry';
-import { sliceProfileFingerprint } from '@/features/printing/ctbArtifact';
-=======
 import {
   outputFormatIsFileExportable,
   printerPresetRequiresNetworkConnection,
   resolveOutputFileExtension,
   resolveSlicingFormatDefinition,
 } from '@/features/slicing/formats/registry';
->>>>>>> 968a73d9
+import { sliceProfileFingerprint } from '@/features/printing/ctbArtifact';
 import { pluginNetworkFetch } from '@/utils/pluginNetworkBridge';
 import { resolveCompositeMaterialLabel } from '@/utils/materialLabel';
 import {
@@ -1954,8 +1946,7 @@ export function SlicingPanel({
 
     // A batch writes files into the folder it picked: the intent menus are the single-plate
     // flow's, and none of them means "all of them at once".
-<<<<<<< HEAD
-    const intentForRun: SliceIntent = batch ? 'file' : effectiveSliceIntent;
+    let intentForRun: SliceIntent = batch ? 'file' : effectiveSliceIntent;
     const jobTime = batch?.timestamp ?? new Date();
     const jobFilename = resolveSliceFilenameFormat(sliceFilenameFormat, {
       ...filenameContext,
@@ -1969,9 +1960,6 @@ export function SlicingPanel({
     }
     const suggestedOutputName = appendSliceExtension(jobFilename.basename, outputExtension);
     const canonicalBaseName = suggestedOutputName.slice(0, suggestedOutputName.lastIndexOf('.'));
-=======
-    let intentForRun: SliceIntent = batch ? 'file' : effectiveSliceIntent;
->>>>>>> 968a73d9
 
     // A network-only printer that is not connected can neither upload nor print, and this
     // format has no file to fall back to - so every run, preview included, ends with nothing
@@ -1987,17 +1975,11 @@ export function SlicingPanel({
     const proceed = await Promise.resolve(
       onBeforeSliceStart?.(
         intentForRun,
-<<<<<<< HEAD
         {
           ...(batch ? { destinationDirectory: batch.destinationDirectory } : {}),
           baseName: canonicalBaseName,
           suggestedOutputName,
         },
-=======
-        batch
-          ? { destinationDirectory: batch.destinationDirectory, baseName: outputBaseName }
-          : { baseName: outputBaseName },
->>>>>>> 968a73d9
       ) ?? true,
     ).catch(() => false);
     if (!proceed) {
@@ -2067,113 +2049,6 @@ export function SlicingPanel({
           }
         }
 
-<<<<<<< HEAD
-      // A plate's file is named for the plate, beside the chosen path; a plain
-      // run keeps the name and destination it always had.
-      const outputBaseName = canonicalBaseName;
-      const scopeOutputPath = batch
-        ? derivePlateOutputPath(resolvedOutputPath, outputBaseName)
-        : null;
-
-      const result = await runSliceExportOrchestrator({
-        models: scopeModels,
-        excludedModelIds,
-        ...(scope
-          ? {
-              plateVolumeBoundsMm: scope.volumeBoundsMm,
-              plateOffsetMm: scope.offsetMm,
-            }
-          : {}),
-        printerProfile: activePrinterProfile,
-        materialProfile: materialProfileForSlicing,
-        sourceProfileFingerprint: sliceProfileFingerprint(activePrinterProfile, activeMaterialProfile),
-        filenameBase: outputBaseName,
-        outputPath: (scopeOutputPath ?? resolvedOutputPath).trim().length > 0
-          ? (scopeOutputPath ?? resolvedOutputPath)
-          : null,
-        antiAliasing: {
-          preset: aaAutoPreset,
-          override: sessionAaOverrideDraft,
-          lutCurves: savedCurves,
-        },
-        ditherEnabled: effectiveDitherEnabledForSlice,
-        ditherBitDepth: effectiveDitherBitDepthForSlice,
-        ditherDeviceGamma: effectiveDitherDeviceGammaForSlice,
-
-        outputMode: 'return',
-        exportThumbnailPng,
-        abortSignal: abortController.signal,
-        onProgress: (done, total, phase) => {
-          const phaseKind = resolveSlicingPhaseKind(phase);
-          const isSlicingPhase = phaseKind === 'slicing';
-          const isPreSlicingPhase = phaseKind === 'preparing' || phaseKind === 'staging';
-          const safeTotal = Math.max(1, total);
-          const safeDone = Math.max(0, Math.min(done, safeTotal));
-          setCurrentPhase(phase);
-          setSliceStatus(phase);
-
-          if (isSlicingPhase) {
-            hasSlicingProgressStartedRef.current = true;
-          }
-
-          if (!hasSlicingProgressStartedRef.current && isPreSlicingPhase) {
-            // Keep pre-slice phases (Preparing / Staging) at zero progress.
-            setProgressDone(0);
-            setProgressTotal(1);
-          } else {
-            // Once slicing begins, keep progress in sync across Encoding/Finalizing/Handoff
-            // so the bar and counter don't appear to stall near completion.
-            setProgressDone(safeDone);
-            setProgressTotal(safeTotal);
-          }
-
-          if (typeof window !== 'undefined') {
-            window.dispatchEvent(new CustomEvent('dragonfruit:slicing-progress', {
-              detail: {
-                phase,
-                done: safeDone,
-                total: safeTotal,
-              },
-            }));
-          }
-
-          const nowMs = performance.now();
-
-          if (isSlicingPhase) {
-            setSlicingLayerDone(safeDone);
-            setSlicingLayerTotal(safeTotal);
-
-            if (slicingPhaseStartMs == null) {
-              slicingPhaseStartMs = nowMs;
-            }
-            if (rasterStartedMs == null) {
-              rasterStartedMs = nowMs;
-            }
-            setCurrentRasterMs(rasterAccumulatedMs + (nowMs - rasterStartedMs));
-
-            // Compute speed from cumulative elapsed time to avoid burst-induced spikes
-            // when progress events are delivered in batches.
-            const phaseElapsedMs = Math.max(1, nowMs - slicingPhaseStartMs);
-            if (safeDone > 0 && phaseElapsedMs > 300) {
-              const rawRate = (safeDone * 1000) / phaseElapsedMs;
-              const alpha = 0.2;
-              const priorRate = smoothedMetricsRef.current.layersPerSec;
-              const smoothedRate = priorRate > 0
-                ? ((1 - alpha) * priorRate + alpha * rawRate)
-                : rawRate;
-              smoothedMetricsRef.current.layersPerSec = smoothedRate;
-              setLiveLayersPerSec(smoothedRate);
-
-              const remaining = Math.max(0, safeTotal - safeDone);
-              if (smoothedRate > 0) {
-                const rawRemainingMs = (remaining / smoothedRate) * 1000;
-                const priorRemaining = smoothedMetricsRef.current.remainingMs;
-                const smoothedRemaining = priorRemaining > 0
-                  ? ((1 - alpha) * priorRemaining + alpha * rawRemainingMs)
-                  : rawRemainingMs;
-                smoothedMetricsRef.current.remainingMs = smoothedRemaining;
-                setEstimatedRemainingMs(smoothedRemaining);
-=======
         const result = await runSliceExportOrchestrator({
           models: scopeModels,
           excludedModelIds,
@@ -2181,12 +2056,12 @@ export function SlicingPanel({
             ? {
                 plateVolumeBoundsMm: scope.volumeBoundsMm,
                 plateOffsetMm: scope.offsetMm,
->>>>>>> 968a73d9
               }
             : {}),
           printerProfile: activePrinterProfile,
           materialProfile: materialProfileForSlicing,
-          filenameBase: outputBaseName || activePrinterProfile.name || 'slice_export',
+          sourceProfileFingerprint: sliceProfileFingerprint(activePrinterProfile, activeMaterialProfile),
+          filenameBase: canonicalBaseName || outputBaseName || activePrinterProfile.name || 'slice_export',
           // Written where the save step said, under the name the user kept or typed there: a
           // plate's name went into that path already, as the dialog's suggestion or as a batch's
           // file name. Renaming it here wrote the file a second time beside the chosen one.

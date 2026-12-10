@@ -17,12 +17,8 @@ import { FloatingPanelStack } from '@/components/layout/FloatingPanelStack';
 import { PreparePanelStack } from '@/components/organisms/panels/PreparePanelStack';
 import { AnalysisPanelStack } from '@/components/organisms/panels/AnalysisPanelStack';
 import { ExportPanelStack } from '@/components/organisms/panels/ExportPanelStack';
-<<<<<<< HEAD
-import { SharedPanelStack } from '@/components/organisms/panels/SharedPanelStack';
-=======
 import { PrintingPanelStack } from '@/components/organisms/panels/PrintingPanelStack';
 import { SharedPanelStack, type TransformDebugStats } from '@/components/organisms/panels/SharedPanelStack';
->>>>>>> 968a73d9
 import { TopBar } from '@/components/layout/TopBar';
 import { NotificationStack } from '@/components/organisms/NotificationStack';
 import { SystemNotificationStack } from '@/components/organisms/SystemNotificationStack';
@@ -70,15 +66,10 @@ import {
   type ArrangePrecisionMode,
 } from '@/components/controls/ArrangePanel';
 import { DuplicatePanel, type DuplicateLayoutMode } from '../components/controls/DuplicatePanel';
-<<<<<<< HEAD
-import { VisualSettingsPanel } from '@/components/controls/VisualSettingsPanel';
-import { contactEndpointsFor, countSupportCollections, knotHostId, spanKnotHostType, getSupportTypeDescriptor, MODEL_ID_COLLECTION_KEYS, SUPPORT_COLLECTION_KEYS, SUPPORT_TYPES, updateSupportEntity, type SupportCollectionKey, type SupportTypeId } from '@/supports/supportTypeRegistry';
-=======
 import { CrossSliderPanel } from '@/components/controls/CrossSliderPanel';
 import { contactEndpointsFor, countSupportCollections, knotHostId, spanKnotHostType, getSupportTypeDescriptor, MODEL_ID_COLLECTION_KEYS, SUPPORT_COLLECTION_KEYS, SUPPORT_TYPES, updateSupportEntity, type SupportCollectionKey } from '@/supports/supportTypeRegistry';
 import { LayerSlider } from '@/components/controls/LayerSlider';
 import { PrintingLayerGpuPreview } from '@/components/controls/PrintingLayerGpuPreview';
->>>>>>> 968a73d9
 import { SupportSidebar } from '@/supports/Settings/SupportSidebar';
 import { getSettings as getSupportDisplaySettings, subscribeToSettings as subscribeToSupportSettings, updateNavigationDiscsOnly } from '@/supports/Settings/state';
 import { useLeafPlacementState } from '@/supports/SupportTypes/Leaf/leafPlacementState';
@@ -88,14 +79,9 @@ import { buildSceneSaveContext } from '@/features/export/logic/sceneSaveContext'
 import { resolveEntirePlateExportBaseName } from '@/features/export/logic/exportFileNaming';
 import { SlicingPanel, type SliceIntent } from '@/features/slicing/components/SlicingPanel';
 import { joinSliceOutputPath, sliceFileBaseName } from '@/features/slicing/plateSliceNaming';
-import { PrintingPanel } from '@/features/printing/components/PrintingPanel';
-<<<<<<< HEAD
 import { CtbLayerInspector } from '@/features/printing/components/CtbLayerInspector';
-import { ctbPreviewLayer, estimateCtbPlanSeconds, sliceProfileFingerprint, invalidatePrintingArtifacts } from '@/features/printing/ctbArtifact';
-import { usePrintingPreviewManager, type PrintingPreviewManagerDeps } from '@/features/printing/usePrintingPreviewManager';
-=======
+import { ctbPreviewLayer, estimateCtbPlanSeconds, sliceProfileFingerprint } from '@/features/printing/ctbArtifact';
 import { usePrintingPreviewManager } from '@/features/printing/usePrintingPreviewManager';
->>>>>>> 968a73d9
 import { useEditorToasts, useTrailingMount } from '@/features/notifications/useEditorToasts';
 import { plateNumberPlaceholder } from '@/features/scene/plates/plateMessages';
 import { ScanProgressBar } from '@/components/scene/ScanProgressBar';
@@ -361,7 +347,6 @@ import {
 } from '@/features/network/printerReachabilityStore';
 import { matchSceneMaterialsToTanks, resolveTankMaterialProfiles } from '@/features/profiles/tankMaterials';
 import type { SliceExportArtifact, SliceExportResult } from '@/features/slicing/sliceExportOrchestrator';
-import { sliceProfileFingerprint } from '@/features/printing/slicedPlates';
 import { useSlicedPlatePreviewLoading, useSlicedPlates } from '@/features/printing/useSlicedPlates';
 import {
   outputFormatIsFileExportable,
@@ -1715,24 +1700,8 @@ export default function Home() {
     segmentId: null,
     point: null,
   });
-<<<<<<< HEAD
-  const [printingLayerPreviewUrls, setPrintingLayerPreviewUrls] = React.useState<Array<string | null>>([]);
-  const [printingLayerPreviewArtifact, setPrintingLayerPreviewArtifact] = React.useState<SliceExportArtifact | null>(null);
-  /** Reads in flight, keyed `${plateId}:${layer}`, so one bed's read cannot block another's. */
-  const printingLayerPreviewLoadInFlightRef = React.useRef<Set<string>>(new Set());
-  /**
-   * Layer previews already read out of an artifact, by bed and layer, and the one owner of those
-   * object URLs.
-   *
-   * Reading a layer is a call into the native archive, and a bed switch empties the visible
-   * array and reads the layer again — that is the small lag on a bed switch. Every read lands
-   * here, and a read that is already here is served from memory instead.
-   */
-  const printingLayerPreviewCacheRef = React.useRef<Map<string, Map<number, string>>>(new Map());
-=======
->>>>>>> 968a73d9
 
-  const activeSliceProfileFingerprint = sliceProfileFingerprint(activePrinterProfile?.id, activeMaterialProfile?.id);
+  const activeSliceProfileFingerprint = sliceProfileFingerprint(activePrinterProfile, activeMaterialProfile);
   const slicedPlatesView = useSlicedPlates({
     activePlateId: scene.activePlateId,
     models: scene.models,
@@ -1806,14 +1775,9 @@ export default function Home() {
     scene,
     activePrinterProfile,
     printingPreviewTotalLayers,
-<<<<<<< HEAD
-    printingLayerPreviewUrls: printingLayerPreviewArtifact === printingArtifact ? printingLayerPreviewUrls : [],
-    exactLayerPreview: Boolean(printingArtifact?.ctbLayerPlan),
-    deps: printingPreviewDepsRef,
-=======
     layerPreviewUrlAt,
     printingArtifact,
->>>>>>> 968a73d9
+    exactLayerPreview: Boolean(printingArtifact?.ctbLayerPlan),
   });
 
   const defaultHolePunchState = React.useMemo<HolePunchPanelState>(() => ({
@@ -1844,25 +1808,6 @@ export default function Home() {
   const preSliceTargetPickerResolverRef = React.useRef<((selection: { deviceId: string; materialId?: string } | null) => void) | null>(null);
   const preSlicePrintConfirmResolverRef = React.useRef<((confirmed: boolean) => void) | null>(null);
   const [printingSlicingBenchmark, setPrintingSlicingBenchmark] = React.useState<SliceExportResult['benchmark'] | null>(null);
-<<<<<<< HEAD
-  const [invalidPrintingArtifacts, setInvalidPrintingArtifacts] = React.useState<Set<SliceExportArtifact>>(() => new Set());
-  const printingSceneRevisionRef = React.useRef(0);
-  const sliceStartRevisionByPlateRef = React.useRef(new Map<string, number>());
-  const printingSlicesRef = React.useRef(printingSlicesByPlateId);
-  printingSlicesRef.current = printingSlicesByPlateId;
-  const printingArtifactIsInvalid = Boolean(printingArtifact && (invalidPrintingArtifacts.has(printingArtifact)
-    || printingArtifact.profileFingerprint !== sliceProfileFingerprint(activePrinterProfile, activeMaterialProfile)));
-  const [printingEstimatedResinMl, setPrintingEstimatedResinMl] = React.useState<number | null>(null);
-  /** The same estimate over every plate, shown beside the per-plate one. */
-  const [printingEstimatedResinTotalMl, setPrintingEstimatedResinTotalMl] = React.useState<number | null>(null);
-  const printingEstimatedResinMlRef = React.useRef<number | null>(null);
-  const [isPrintingEstimatedResinBusy, setIsPrintingEstimatedResinBusy] = React.useState(false);
-  const [resinEstimateRefreshTick, setResinEstimateRefreshTick] = React.useState(0);
-  const printingBaseResinMlCacheRef = React.useRef<Map<string, number | null>>(new Map());
-  const printingInFlightBaseResinMlRef = React.useRef<Map<string, Promise<number | null>>>(new Map());
-  const lastCompletedResinEstimateSignatureRef = React.useRef<string>('');
-=======
->>>>>>> 968a73d9
   const [showUnappliedHolePunchModal, setShowUnappliedHolePunchModal] = React.useState(false);
   const [unappliedModifierPromptPurpose, setUnappliedModifierPromptPurpose] = React.useState<'export' | 'supports'>('export');
   const unappliedHolePunchResolveRef = React.useRef<((action: UnappliedModifierAction) => void) | null>(null);
@@ -3067,149 +3012,6 @@ export default function Home() {
     ];
   }, [scene.activeModelId, scene.canPasteModel, scene.mode, scene.models, scene.selectedModelIds, supportsCanAddJoint, supportsCanToggleCurve]);
 
-<<<<<<< HEAD
-  /**
-   * Drops the visible array without revoking it: those URLs belong to the layer cache, which
-   * hands the same one back when the bed or layer is asked for again.
-   */
-  const clearPrintingLayerPreviewUrls = React.useCallback(() => {
-    printingLayerPreviewLoadInFlightRef.current.clear();
-    setPrintingLayerPreviewUrls([]);
-    setPrintingLayerPreviewArtifact(null);
-  }, []);
-
-  /**
-   * Puts one read layer in the cache, and returns its URL.
-   *
-   * The cache owns the URL; the visible array only borrows it, which is why nothing here revokes
-   * the previous one.
-   */
-  const cachePrintingLayerPreview = React.useCallback((
-    plateId: string,
-    layerNumber: number,
-    pngBytes: Uint8Array,
-  ): string => {
-    const existing = printingLayerPreviewCacheRef.current.get(plateId)?.get(layerNumber);
-    if (existing) return existing;
-    const bytes = new Uint8Array(pngBytes.length);
-    bytes.set(pngBytes);
-    const url = URL.createObjectURL(new Blob([bytes.buffer], { type: 'image/png' }));
-    const cache = printingLayerPreviewCacheRef.current;
-    const layersForPlate = cache.get(plateId) ?? new Map<number, string>();
-    layersForPlate.set(layerNumber, url);
-    cache.set(plateId, layersForPlate);
-
-    // Scrubbing a tall print would otherwise cache every layer it passes: the oldest go first,
-    // and a layer that is asked for again is simply read again.
-    while (layersForPlate.size > PRINTING_PREVIEW_CACHE_LIMIT) {
-      const oldestLayer = layersForPlate.keys().next();
-      if (oldestLayer.done) break;
-      const oldestUrl = layersForPlate.get(oldestLayer.value);
-      if (oldestUrl) URL.revokeObjectURL(oldestUrl);
-      layersForPlate.delete(oldestLayer.value);
-    }
-
-    return url;
-  }, []);
-
-  /** Forgets the cached previews of one bed — or of every bed — and revokes their URLs. */
-  const dropPrintingLayerPreviewCache = React.useCallback((plateId?: string) => {
-    const cache = printingLayerPreviewCacheRef.current;
-    if (plateId === undefined) {
-      for (const layers of cache.values()) {
-        for (const url of layers.values()) URL.revokeObjectURL(url);
-      }
-      cache.clear();
-      return;
-    }
-    const layers = cache.get(plateId);
-    if (!layers) return;
-    for (const url of layers.values()) URL.revokeObjectURL(url);
-    cache.delete(plateId);
-  }, []);
-
-  React.useEffect(() => {
-    return () => {
-      clearPrintingLayerPreviewUrls();
-      dropPrintingLayerPreviewCache();
-    };
-  }, [clearPrintingLayerPreviewUrls, dropPrintingLayerPreviewCache]);
-
-  // The streamed previews are of the bed that was sliced, and an entry left at the layer being
-  // shown stops the effect below from loading the new bed's own layer. So a change of bed drops
-  // them all: the preview then loads the bed being worked on from its artifact — the same read
-  // the slider uses — instead of waiting for the slider to be moved.
-  const printingPreviewPlateIdRef = React.useRef(scene.activePlateId);
-  React.useEffect(() => {
-    if (printingPreviewPlateIdRef.current === scene.activePlateId) return;
-    printingPreviewPlateIdRef.current = scene.activePlateId;
-    clearPrintingLayerPreviewUrls();
-
-    // If the bed's layer was read before, it goes up in the same tick: no frame with an empty
-    // preview, and no wait for the native archive.
-    const layerNumber = Math.max(1, Math.min(printingPreviewTotalLayers, printingDisplayedLayer));
-    const cachedUrl = printingLayerPreviewCacheRef.current.get(scene.activePlateId)?.get(layerNumber);
-    if (cachedUrl && layerNumber >= 1) {
-      setPrintingLayerPreviewArtifact(printingArtifact);
-      setPrintingLayerPreviewUrls((previous) => {
-        const next = previous.slice();
-        if (next.length < printingPreviewTotalLayers) next.length = printingPreviewTotalLayers;
-        next[layerNumber - 1] = cachedUrl;
-        return next;
-      });
-    }
-  }, [
-    clearPrintingLayerPreviewUrls,
-    printingDisplayedLayer,
-    printingPreviewTotalLayers,
-    scene.activePlateId,
-  ]);
-
-
-  const handlePrintingLayerPreviewGenerated = React.useCallback((payload: {
-    layerIndex: number;
-    totalLayers: number;
-    pngBytes: Uint8Array;
-  }) => {
-    const previewBytes = new Uint8Array(payload.pngBytes.length);
-    previewBytes.set(payload.pngBytes);
-    const blob = new Blob([previewBytes.buffer], { type: 'image/png' });
-    const nextUrl = URL.createObjectURL(blob);
-
-    setPrintingLayerPreviewUrls((previous) => {
-      const next = previous.slice();
-      const requiredLength = Math.max(payload.totalLayers, payload.layerIndex + 1);
-      if (next.length < requiredLength) {
-        next.length = requiredLength;
-      }
-      const prevUrl = next[payload.layerIndex];
-      if (prevUrl) URL.revokeObjectURL(prevUrl);
-      next[payload.layerIndex] = nextUrl;
-      return next;
-    });
-
-    setPrintingSlicesByPlateId((previous) => {
-      const current = previous[scene.activePlateId];
-      return {
-        ...previous,
-        [scene.activePlateId]: { artifact: current?.artifact ?? null, totalLayers: payload.totalLayers },
-      };
-    });
-    setPrintingSelectedLayer((previous) => {
-      const nextSelected = !Number.isFinite(previous) || previous <= 0
-        ? Math.max(1, Math.min(payload.totalLayers, payload.layerIndex + 1))
-        : Math.max(1, Math.min(payload.totalLayers, previous));
-
-      printingSelectedLayerRef.current = nextSelected;
-      setPrintingDisplayedLayer((current) => (current === nextSelected ? current : nextSelected));
-      return nextSelected;
-    });
-  }, [scene.activePlateId]);
-=======
-
-
->>>>>>> 968a73d9
-
   const handleSlicingFinishedForPrinting = React.useCallback((payload: { totalLayers: number }) => {
     slicedPlates.runFinished(payload.totalLayers);
     setPrintingSelectedLayer(1);
@@ -3222,189 +3024,15 @@ export default function Home() {
     // while the workspace's active bed stays put, and clearing by the active bed wiped the entry
     // of a plate that had already been sliced.
     const slicedPlateId = context?.plateId ?? scene.activePlateId;
-    sliceStartRevisionByPlateRef.current.set(slicedPlateId, printingSceneRevisionRef.current);
 
     setShouldAutoSliceOnExportEntry(false);
     slicedPlates.runStarted(slicedPlateId);
     setPrintingSelectedLayer(1);
     setPrintingDisplayedLayer(1);
     printingSelectedLayerRef.current = 1;
-<<<<<<< HEAD
-    // Only the bed being sliced loses its plate: a re-slice of one bed does not unslice the
-    // others, and the printing workspace shows whichever bed is being worked on.
-    setPrintingSlicesByPlateId((previous) => {
-      const current = previous[slicedPlateId];
-      if (!current) return previous;
-      return { ...previous, [slicedPlateId]: { artifact: null, totalLayers: 0 } };
-    });
-=======
->>>>>>> 968a73d9
     setPrintingReadyPlateId(null);
   }, [scene.activePlateId, slicedPlates, printingSelectedLayerRef, setPrintingDisplayedLayer, setPrintingSelectedLayer]);
 
-<<<<<<< HEAD
-  React.useEffect(() => {
-    if (scene.mode !== 'printing') return;
-    if (!printingArtifact?.nativeTempPath) return;
-    if (printingPreviewTotalLayers <= 0) return;
-
-    const layerNumber = Math.max(1, Math.min(printingPreviewTotalLayers, printingDisplayedLayer));
-    const layerIndex = layerNumber - 1;
-    if (printingLayerPreviewArtifact === printingArtifact && printingLayerPreviewUrls[layerIndex]) return;
-
-    const activePlateIdForPreview = scene.activePlateId;
-    const cachedLayerUrl = printingLayerPreviewCacheRef.current.get(activePlateIdForPreview)?.get(layerNumber);
-    if (cachedLayerUrl) {
-      setPrintingLayerPreviewArtifact(printingArtifact);
-      setPrintingLayerPreviewUrls((previous) => {
-        const next = printingLayerPreviewArtifact === printingArtifact ? previous.slice() : [];
-        if (next.length < printingPreviewTotalLayers) next.length = printingPreviewTotalLayers;
-        next[layerIndex] = cachedLayerUrl;
-        return next;
-      });
-      return;
-    }
-
-    // Keyed by the bed and layer, so a read already in flight for those is not started twice.
-    const inFlight = printingLayerPreviewLoadInFlightRef.current;
-    const inFlightKey = `${activePlateIdForPreview}:${printingArtifact.nativeTempPath}:${layerNumber}`;
-    if (inFlight.has(inFlightKey)) return;
-    inFlight.add(inFlightKey);
-
-    let cancelled = false;
-    void readPrintLayerPreviewPngFromPath(printingArtifact.nativeTempPath, layerNumber, printingArtifact.outputFormat)
-      .then((pngBytes: Uint8Array) => {
-        if (cancelled) return;
-        const nextUrl = cachePrintingLayerPreview(activePlateIdForPreview, layerNumber, pngBytes);
-
-        setPrintingLayerPreviewArtifact(printingArtifact);
-        setPrintingLayerPreviewUrls((previous) => {
-          const next = printingLayerPreviewArtifact === printingArtifact ? previous.slice() : [];
-          if (next.length < printingPreviewTotalLayers) {
-            next.length = printingPreviewTotalLayers;
-          }
-          next[layerIndex] = nextUrl;
-          return next;
-        });
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) {
-          console.warn(`[Printing] Failed loading layer ${layerNumber} preview PNG from archive.`, error);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) inFlight.delete(inFlightKey);
-      });
-
-    return () => {
-      cancelled = true;
-      inFlight.delete(inFlightKey);
-    };
-  }, [
-    cachePrintingLayerPreview,
-    scene.activePlateId,
-    scene.mode,
-    printingArtifact?.nativeTempPath,
-    printingArtifact?.ctbLayerPlan,
-    printingArtifact?.outputFormat,
-    printingDisplayedLayer,
-    printingLayerPreviewUrls,
-    printingLayerPreviewArtifact,
-    printingArtifact,
-    printingPreviewTotalLayers,
-  ]);
-
-
-  /**
-   * Reads the layers every bed would show, the moment that bed's slice lands.
-   *
-   * This runs while the batch is still slicing, not while anyone is scrubbing — the difference
-   * between a read-ahead that helps and one that competes with the drag. The workspace then opens
-   * with those layers already in memory instead of reading them as the app walks in.
-   */
-  const prefetchedPlatesRef = React.useRef<Map<string, SliceExportArtifact>>(new Map());
-  React.useEffect(() => {
-
-    for (const [plateId, entry] of Object.entries(printingSlicesByPlateId)) {
-      const nativePath = entry.artifact?.nativeTempPath;
-      const outputFormat = entry.artifact?.outputFormat;
-      if (!nativePath || !outputFormat || !entry.artifact) continue;
-      // Once per slice: the artifact identity is what says this bed was sliced again.
-      if (prefetchedPlatesRef.current.get(plateId) === entry.artifact) continue;
-      prefetchedPlatesRef.current.set(plateId, entry.artifact);
-
-      const total = Math.max(1, entry.totalLayers);
-      const centre = Math.max(1, Math.min(total, printingDisplayedLayer));
-      const wantedLayers: number[] = [centre];
-      for (let offset = 1; offset <= PRINTING_PREVIEW_PREFETCH_RADIUS; offset += 1) {
-        if (centre + offset <= total) wantedLayers.push(centre + offset);
-        if (centre - offset >= 1) wantedLayers.push(centre - offset);
-      }
-
-      const missingLayers = wantedLayers.filter(
-        (layerNumber) => !printingLayerPreviewCacheRef.current.get(plateId)?.has(layerNumber),
-      );
-      if (missingLayers.length === 0) continue;
-
-      void readPrintLayerPreviewPngsFromPath(nativePath, missingLayers, outputFormat)
-        .then((layers: Uint8Array[]) => {
-          if (printingSlicesRef.current[plateId]?.artifact !== entry.artifact) return;
-          missingLayers.forEach((layerNumber, index) => {
-            const pngBytes = layers[index];
-            if (!pngBytes || pngBytes.length === 0) return;
-            cachePrintingLayerPreview(plateId, layerNumber, pngBytes);
-          });
-        })
-        .catch(() => {
-          // An older build without the batch command, or a file that would not decode: the loader
-          // reads the layer again when it is shown, one at a time as before.
-        });
-    }
-
-  }, [cachePrintingLayerPreview, printingDisplayedLayer, printingSlicesByPlateId]);
-
-
-
-
-  const printingPreviewTargetResolution = React.useMemo(() => {
-    const printerWidth = Math.max(1, Math.round(activePrinterProfile?.display?.resolutionX ?? 0));
-    const printerHeight = Math.max(1, Math.round(activePrinterProfile?.display?.resolutionY ?? 0));
-    const pixelSizeX = Math.max(0.0001, Number(activePrinterProfile?.pixelSize?.x ?? 1));
-    const pixelSizeY = Math.max(0.0001, Number(activePrinterProfile?.pixelSize?.y ?? 1));
-    const hasPrintableArtifact = (printingArtifact?.outputName ?? '').trim().length > 0;
-
-    if (!hasPrintableArtifact || printerWidth <= 0 || printerHeight <= 0) {
-      return null;
-    }
-
-    return {
-      widthPx: printerWidth,
-      heightPx: printerHeight,
-      viewportWidth: printerWidth * pixelSizeX,
-      viewportHeight: printerHeight * pixelSizeY,
-    };
-  }, [
-    activePrinterProfile?.display?.resolutionX,
-    activePrinterProfile?.display?.resolutionY,
-    activePrinterProfile?.pixelSize?.x,
-    activePrinterProfile?.pixelSize?.y,
-    printingArtifact?.outputName,
-  ]);
-
-  printingPreviewDepsRef.current.printingPreviewTargetResolution = printingPreviewTargetResolution;
-
-  const hasPrintingWorkspaceData = printingPreviewTotalLayers > 0 && printingArtifact !== null;
-  const hasCtbPrintingInspector = scene.mode === 'printing' && printingArtifact?.outputFormat.toLowerCase().includes('ctb');
-  // Split the left rail between Printing and encoded settings, reserving both
-  // headers/gaps and the measured stats card below. Each body scrolls locally.
-  const printingCtbPanelBodyMaxHeight = `min(22rem, max(4rem, calc((100vh - var(--topbar-height) - ${modelStatsBottomClearancePx + 132}px) / 2)))`;
-  const activeSliceProfileFingerprint = React.useMemo(() => {
-    return sliceProfileFingerprint(activePrinterProfile, activeMaterialProfile);
-  }, [activeMaterialProfile, activePrinterProfile]);
-
-  /** Which artifact each bed's recorded slice came from, so recording it twice is a no-op. */
-  const recordedSliceArtifactRef = React.useRef<Map<string, SliceExportArtifact>>(new Map());
-=======
   useSlicedPlatePreviewLoading(slicedPlatesView, {
     activePlateId: scene.activePlateId,
     displayedLayer: printingDisplayedLayer,
@@ -3418,42 +3046,19 @@ export default function Home() {
   });
 
   const hasPrintingWorkspaceData = printingPreviewTotalLayers > 0 && printingArtifact !== null;
->>>>>>> 968a73d9
+  const hasCtbPrintingInspector = scene.mode === 'printing' && printingArtifact?.outputFormat.toLowerCase().includes('ctb');
+  // Split the left rail between Printing and encoded settings, reserving both
+  // headers/gaps and the measured stats card below. Each body scrolls locally.
+  const printingCtbPanelBodyMaxHeight = `min(22rem, max(4rem, calc((100vh - var(--topbar-height) - ${modelStatsBottomClearancePx + 132}px) / 2)))`;
 
   /** Records one bed's slice, which is what the workspace and its read-ahead are built from. */
   const recordPrintingSlice = React.useCallback((
     artifact: SliceExportArtifact,
     context?: { plateId?: string; totalLayers?: number },
   ) => {
-<<<<<<< HEAD
-    const plateId = context?.plateId ?? scene.activePlateId;
-
-    // A batch records each plate as it lands and hands the same artifacts over again when it
-    // finishes. Only a different artifact means a different slice, and only then are the layers
-    // cached from the old one — and the read-ahead that has already run for this one — dropped.
-    if (recordedSliceArtifactRef.current.get(plateId) === artifact) return;
-    recordedSliceArtifactRef.current.set(plateId, artifact);
-    if (sliceStartRevisionByPlateRef.current.get(plateId) !== printingSceneRevisionRef.current) {
-      setInvalidPrintingArtifacts((previous) => new Set(previous).add(artifact));
-    }
-    dropPrintingLayerPreviewCache(plateId);
-
-    setPrintingSlicesByPlateId((previous) => {
-      const current = previous[plateId];
-      return {
-        ...previous,
-        [plateId]: {
-          artifact,
-          // A batch hands the totals over with the artifact; a single run streamed them as it
-          // sliced, so the entry already has them.
-          totalLayers: Math.max(1, artifact.fileLayerCount ?? context?.totalLayers ?? current?.totalLayers ?? 1),
-        },
-      };
-=======
     slicedPlates.record(context?.plateId ?? scene.activePlateId, artifact, {
       totalLayers: context?.totalLayers,
       profileFingerprint: activeSliceProfileFingerprint,
->>>>>>> 968a73d9
     });
   }, [activeSliceProfileFingerprint, scene.activePlateId, slicedPlates]);
 
@@ -4285,40 +3890,22 @@ export default function Home() {
       if (!canExportSliceFile) return false;
       // Named for the plate it holds, as the slicer names it, and not for whichever model
       // happens to be selected.
-      const extension = suggestedSliceOutputFilename.split('.').pop() ?? '';
+      const extension = (options?.suggestedOutputName ?? suggestedSliceOutputFilename).split('.').pop() ?? '';
       const baseName = sliceFileBaseName(options?.baseName ?? '')
-        || suggestedSliceOutputFilename.replace(/\.[^.]+$/, '');
+        || (options?.suggestedOutputName ?? suggestedSliceOutputFilename).replace(/\.[^.]+$/, '');
 
       // A batch has already asked for the folder: every plate's file goes into it, and nothing
       // asks again between beds.
       const destinationDirectory = options?.destinationDirectory?.trim();
       if (destinationDirectory) {
-<<<<<<< HEAD
-        const baseName = options?.baseName?.trim() || suggestedSliceOutputFilename.replace(/\.[^.]+$/, '');
-        const extension = (options?.suggestedOutputName ?? suggestedSliceOutputFilename).split('.').pop() ?? '';
-=======
->>>>>>> 968a73d9
         preSliceFileDestinationPathRef.current = joinSliceOutputPath(destinationDirectory, baseName, extension);
         return true;
       }
 
-<<<<<<< HEAD
-      try {
-        const destinationPath = await pickSavePathWithNativeDialog(options?.suggestedOutputName ?? suggestedSliceOutputFilename);
-        if (!destinationPath || destinationPath.trim().length === 0) {
-          return false;
-        }
-        preSliceFileDestinationPathRef.current = destinationPath.trim();
-        return true;
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error ?? '');
-        if (message.toLowerCase().includes('cancel')) {
-=======
-      const suggestedName = extension ? `${baseName}.${extension}` : baseName;
+      const suggestedName = options?.suggestedOutputName ?? (extension ? `${baseName}.${extension}` : baseName);
       const picked = await attemptAsync(() => pickSavePathWithNativeDialog(suggestedName));
       if (!picked.ok) {
         if (isCancelError(picked.error)) {
->>>>>>> 968a73d9
           return false;
         }
         // If native picker isn't available (web runtime), keep current post-slice fallback behavior.
@@ -5441,111 +5028,11 @@ export default function Home() {
     setPrintingDeviceProcessingStartedAtMs(null);
     setPrintingDeviceProcessingElapsedSec(0);
 
-<<<<<<< HEAD
-    try {
-      const nativeTempPath = printingArtifact.nativeTempPath?.trim() || '';
-      const zipFilePath = nativeTempPath.length > 0 ? nativeTempPath : null;
-      const zipBlob = printingArtifact.blob ?? null;
-      throwIfCanceled();
-
-      if (!zipBlob && !zipFilePath) {
-        throw new Error('No print artifact payload available for printer upload.');
-      }
-
-      throwIfCanceled();
-
-      const pathBase = printingArtifact.outputName.replace(/\.[^.]+$/i, '');
-      const networkMode = (activeNetworkUiAdapter.mode || '').trim();
-      if (!networkMode) {
-        throw new Error('No network mode available for printer upload.');
-      }
-
-      // Build the printer host URL
-      const hostUrl = `http://${host}${port && port !== 80 ? `:${port}` : ''}`;
-
-      // Track upload progress and send via active plugin handler
-      let resolvedPlateId: number | null = null;
-
-      const uploadResult = await uploadPrintJobWithProgress({
-        networkMode,
-        hostUrl,
-        zipBlob,
-        zipFilePath,
-        path: pathBase,
-        profileId: selectedMaterialId,
-        callbacks: {
-          onProgress: (event: PluginUploadProgressEvent) => {
-            if (isCancelRequested()) return;
-            const progress = event.percentComplete / 100;
-            const clampedProgress = Math.min(progress, 0.9999);
-            if (printingUploadProcessingHandoffTimeoutRef.current !== null) {
-              window.clearTimeout(printingUploadProcessingHandoffTimeoutRef.current);
-              printingUploadProcessingHandoffTimeoutRef.current = null;
-            }
-            setPrintingSendProgress(clampedProgress);
-            setPrintingUploadDisplayProgress(clampedProgress);
-            setPrintingUploadTelemetry({
-              speed: event.uploadSpeed,
-              remaining: event.remainingTime,
-              transferred: event.transferred,
-            });
-          },
-          onStatusUpdate: (update) => {
-            if (isCancelRequested()) return;
-            if (update.stage === 'processing') {
-              setPrintingSendProgress(1);
-              setPrintingUploadDisplayProgress(1);
-              if (printingUploadProcessingHandoffTimeoutRef.current !== null) {
-                window.clearTimeout(printingUploadProcessingHandoffTimeoutRef.current);
-              }
-              printingUploadProcessingHandoffTimeoutRef.current = window.setTimeout(() => {
-                printingUploadProcessingHandoffTimeoutRef.current = null;
-                setPrintingUploadDialogStage('processing');
-                setPrintingSendStageText(_(msg`Processing on device…`));
-                setPrintingSendStatusText(formatUploadCompleteProcessing(_, activeNetworkUiAdapter.displayName));
-                setPrintingUploadTelemetry(null);
-                setPrintingDeviceProcessingStartedAtMs(Date.now());
-              }, 220);
-            } else if (update.stage === 'error') {
-              if (printingUploadProcessingHandoffTimeoutRef.current !== null) {
-                window.clearTimeout(printingUploadProcessingHandoffTimeoutRef.current);
-                printingUploadProcessingHandoffTimeoutRef.current = null;
-              }
-              setPrintingSendStatusText(formatSendFailed(_, update.error || update.message));
-              setPrintingSendStageText(_(msg`Upload failed`));
-              setPrintingUploadDialogStage('failed');
-              setPrintingUploadTelemetry(null);
-              setPrintingSendProgress(0);
-              setPrintingUploadDisplayProgress(0);
-            }
-          },
-          onComplete: (plateId) => {
-            if (isCancelRequested()) return;
-            resolvedPlateId = plateId;
-          },
-        },
-      });
-
-      throwIfCanceled();
-
-      if (!uploadResult.ok) {
-        throw new Error('Upload failed on printer backend');
-      }
-
-      const startedAt = Date.now();
-      const timeoutMs = 10 * 60 * 1000;
-      const pollMs = 1250;
-      let metadataReady = false;
-      let pollFailureCount = 0;
-
-      while ((Date.now() - startedAt) < timeoutMs) {
-=======
     await withCleanupAsync(async () => {
       const outcome = await attemptAsync(async () => {
         const nativeTempPath = printingArtifact.nativeTempPath?.trim() || '';
         const zipFilePath = nativeTempPath.length > 0 ? nativeTempPath : null;
         const zipBlob = printingArtifact.blob ?? null;
->>>>>>> 968a73d9
         throwIfCanceled();
 
         if (!zipBlob && !zipFilePath) {
@@ -7503,46 +6990,14 @@ export default function Home() {
     setPreviousSceneMode(currentMode);
   }, [scene.mode, scene.activeModelId, scene.setSelectedModelIds, slicing.layerIndex, slicing.numLayers, slicing.setLayerIndex]);
 
-<<<<<<< HEAD
-  // Freshness belongs to the artifact that was sliced, never to the last selected plate.
-  React.useEffect(() => {
-    setInvalidPrintingArtifacts((previous) => invalidatePrintingArtifacts(previous, printingSlicesByPlateId, activeSliceProfileFingerprint));
-  }, [activeSliceProfileFingerprint, printingSlicesByPlateId]);
-
-  React.useEffect(() => {
-    let lastEventId = getHistoryDebugEvents().at(-1)?.id;
-    const unsubscribe = subscribeHistoryDebug(() => {
-      const events = getHistoryDebugEvents();
-      const latest = events.at(-1);
-      if (!latest || latest.id === lastEventId) return;
-      lastEventId = latest.id;
-      if (latest.actionType === SCENE_SLICED || !['push', 'undo', 'redo'].includes(latest.kind)) return;
-      printingSceneRevisionRef.current += 1;
-      // History includes scene/support edits and undo/redo; conservatively invalidate all
-      // existing plates because an edit can move geometry between plates.
-      setInvalidPrintingArtifacts((previous) => invalidatePrintingArtifacts(previous, printingSlicesRef.current));
-    });
-    return () => { unsubscribe(); };
-  }, []);
-=======
->>>>>>> 968a73d9
-
   // Lock printing workspace when no models exist
   React.useEffect(() => {
     if (scene.models.length === 0 && scene.mode === 'printing') {
       // Reset to prepare mode if we delete the last model while in printing
-<<<<<<< HEAD
-      scene.setMode('prepare');
-      setPrintingSlicesByPlateId({});
-      dropPrintingLayerPreviewCache();
-      }
-  }, [dropPrintingLayerPreviewCache, scene.models.length, scene.mode, scene]);
-=======
       setMode('prepare');
       slicedPlates.clear();
     }
   }, [scene.models.length, scene.mode, scene, slicedPlates]);
->>>>>>> 968a73d9
 
   // Track whether the profile settings modal is currently open so we can
   // defer the printing-workspace kick until after the user closes it.
@@ -11209,42 +10664,8 @@ export default function Home() {
           </>
         ) : scene.mode === 'printing' ? (
           <>
-<<<<<<< HEAD
-            <PrintingPanel
-              bodyMaxHeight={hasCtbPrintingInspector ? printingCtbPanelBodyMaxHeight : undefined}
-              outputName={printingArtifact?.outputName ?? null}
-              outputFormat={printingArtifact?.outputName?.split('.').pop() ? `.${printingArtifact.outputName.split('.').pop()}` : null}
-              outputSizeLabel={printingOutputSizeLabel}
-              printerName={activePrinterProfile?.name ?? 'No printer selected'}
-              resinName={printingResinName}
-              estimatedPrintTimeLabel={estimatedPrintTimeLabel}
-              estimatedVolumeLabel={estimatedVolumeMlLabel}
-              canDownload={canDownloadPrintArtifact}
-              canSendToPrinter={canSendToPrinter}
-              sendBusy={printingSendBusy}
-              sendStatusText={printingSendStatusText}
-              sendButtonLabel={sendToPrinterButtonLabel}
-              showSendTargetPicker={printableConnectedPrinterFleet.length > 1}
-              onOpenSendTargetPicker={() => {
-                setPrintingTargetPickerMode('post-slice');
-                setPrintingTargetPickerOpen(true);
-              }}
-              onDownload={handleDownloadPrintArtifact}
-              onSendToPrinter={handleSendToPrinter}
-              onCancelSendToPrinter={handleCancelSendToPrinter}
-              canSendToUvTools={getSavedUvToolsSettings().enabled}
-              onSendToUvTools={() => {
-                const fp = completedSaveDestinationPath;
-                if (!fp) return;
-                const s = getSavedUvToolsSettings();
-                launchExternalProcess(resolveUvToolsExecutablePath(s), fp).catch((err) =>
-                  console.warn('[UVTools] Failed to launch from printing panel:', err),
-                );
-              }}
-              sliceIntent={completedSliceIntent}
-              savedFilePath={completedSaveDestinationPath}
-=======
             <PrintingPanelStack
+              bodyMaxHeight={hasCtbPrintingInspector ? printingCtbPanelBodyMaxHeight : undefined}
               printingArtifact={printingArtifact}
               printingOutputSizeLabel={printingOutputSizeLabel}
               activePrinterProfile={activePrinterProfile}
@@ -11265,7 +10686,6 @@ export default function Home() {
               handleCancelSendToPrinter={handleCancelSendToPrinter}
               completedSliceIntent={completedSliceIntent}
               completedSaveDestinationPath={completedSaveDestinationPath}
->>>>>>> 968a73d9
             />
           </>
         ) : (

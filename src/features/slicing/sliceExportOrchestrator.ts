@@ -6,7 +6,6 @@ import { buildSolidSliceMeshForWasm } from './rasterLayerZipExport';
 import { attachJobMetadataPayloads, getJobMetadataPayloadDeclarations } from './jobMetadataPayloads';
 import { prepareLoadedModelsForOutput } from '@/features/mesh-modifiers/prepareModelGeometry';
 import { resolveOutputFileExtension, resolveSlicingFormatDefinition } from './formats/registry';
-import { asciiFileBaseName } from './plateSliceNaming';
 import { getSavedSlicingPerformanceSettings } from '@/components/settings/performancePreferences';
 import {
     isNativeSlicerAvailable,
@@ -16,13 +15,9 @@ import {
     type NativeSlicerPerfMetrics,
     type NativeSlicerRuntimeMetrics,
 } from './tauri/nativeSlicerBridge';
-<<<<<<< HEAD
-import { invoke } from '@tauri-apps/api/core';
 import { appendSliceExtension } from './sliceFilenameFormat';
 import type { CtbLayerPlanV1 } from './ctbLayerTiming';
 import { sliceProfileFingerprint } from '@/features/printing/ctbArtifact';
-import { assembleSliceJob, buildNativeSliceJob, resolveSliceRasterSettings, validateSliceJobCtbSupport } from './sliceJobAssembly';
-=======
 import { loadTauriCore, type TauriCoreModule } from '@/utils/tauriMeshBridge';
 import {
     beginNativeUpload,
@@ -31,8 +26,7 @@ import {
     type NativeMeshStoreStats,
     type NativeMeshUpload,
 } from '@/utils/nativeMeshStore';
-import { assembleSliceJob, buildNativeSliceJob, resolveSliceRasterSettings } from './sliceJobAssembly';
->>>>>>> 968a73d9
+import { assembleSliceJob, buildNativeSliceJob, resolveSliceRasterSettings, validateSliceJobCtbSupport } from './sliceJobAssembly';
 import { resolveSliceJobAntiAliasing, type SliceJobAntiAliasingRequest } from './sliceAntiAliasing';
 
 const DEBUG_PREFIX = '[SlicingDebug]';
@@ -245,11 +239,8 @@ export type SliceExportResult = {
     };
 };
 
-<<<<<<< HEAD
-=======
 /** The slice mesh's id in the native mesh store, while it is there for the slice to take. */
 type SliceMeshHandle = { core: TauriCoreModule | null; meshId: string | null };
->>>>>>> 968a73d9
 
 /**
  * Orchestrates export via DragonFruit Desktop native slicer.
@@ -611,12 +602,8 @@ async function sliceAndExport(
         options.printerProfile.display.outputFormat,
         options.printerProfile.display.formatVersion,
     ) || format.outputFormat.replace(/^\./, '') || 'slice';
-<<<<<<< HEAD
     const outputName = nativeJob.outputPath?.split(/[\\/]/).pop()
         || appendSliceExtension(options.filenameBase, printerExt);
-=======
-    const outputName = `${asciiFileBaseName(options.filenameBase)}.${printerExt}`;
->>>>>>> 968a73d9
 
     const totalElapsedMs = performance.now() - orchestratorStartMs;
     options.onProgress?.(progressTotal, progressTotal, 'Handoff');
