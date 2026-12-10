@@ -1,18 +1,12 @@
 'use client';
 
 import React from 'react';
-<<<<<<< HEAD
 import { useLingui } from '@lingui/react';
 import { msg } from '@lingui/core/macro';
-import { Trans } from '@lingui/react/macro';
 import type { MessageDescriptor } from '@lingui/core';
-import { CarFront, ChevronDown, ChevronUp, CircleHelp, Snail } from 'lucide-react';
-import { Button, ColorSwatchInput } from '@/components/atoms';
-import { useLocaleFormat } from '@/hooks/useLocaleFormat';
-=======
 import { AlertTriangle, CarFront, ChevronDown, ChevronUp, CircleHelp, Crown, Link2, Snail } from 'lucide-react';
 import { Button, ColorSwatchInput } from '@/components/atoms';
->>>>>>> 968a73d9
+import { useLocaleFormat } from '@/hooks/useLocaleFormat';
 import { NumberInput } from '@/components/ui/NumberInput';
 import { SelectDropdown } from '@/components/ui/SelectDropdown';
 import { MouseTooltip } from '@/components/ui/MouseTooltip';
@@ -841,7 +835,6 @@ type MaterialProfileIdentitySectionProps = {
     ownerPrinterId?: string;
 };
 
-<<<<<<< HEAD
 function formatBottleVolume(translate: (descriptor: MessageDescriptor) => string, volume: string): string {
     return translate(msg`Bottle volume: ${volume}`);
 }
@@ -854,7 +847,13 @@ function formatQuantityRequired(translate: (descriptor: MessageDescriptor) => st
     return translate(msg`Enter the bottle quantity in ${unit}; the previous unit could not be converted without density.`);
 }
 
-export function MaterialProfileIdentitySection({ draft, onChange }: MaterialProfileIdentitySectionProps) {
+export function MaterialProfileIdentitySection({
+    draft,
+    onChange,
+    printerProfiles,
+    shareablePrinterIds,
+    ownerPrinterId,
+}: MaterialProfileIdentitySectionProps) {
     const { _ } = useLingui();
     const fmt = useLocaleFormat();
     const quantityInputId = React.useId();
@@ -885,20 +884,6 @@ export function MaterialProfileIdentitySection({ draft, onChange }: MaterialProf
                 ...(unit === 'mL' && next.value > 0 ? { bottleCapacityMl: next.value } : {}) };
         });
     };
-    return (
-        <div className="rounded-xl border p-4 space-y-4" style={{ borderColor: 'var(--border-subtle)', background: 'var(--surface-2)' }}>
-            <div className="flex gap-4 items-center">
-                <div aria-hidden="true" className="w-16 h-16 shrink-0 rounded-lg border flex items-center justify-center text-2xl"
-                    style={{ background: draft.colorHex || 'var(--surface-1)', borderColor: 'var(--border-subtle)', color: draft.colorHex ? '#fff' : 'var(--text-muted)' }}>●</div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1 min-w-0">
-=======
-export function MaterialProfileIdentitySection({
-    draft,
-    onChange,
-    printerProfiles,
-    shareablePrinterIds,
-    ownerPrinterId,
-}: MaterialProfileIdentitySectionProps) {
     const [compatibleMachinesOpen, setCompatibleMachinesOpen] = React.useState(false);
     const compatibleIds = draft.compatiblePrinterProfileIds ?? [];
     const orderedPrinterProfiles = React.useMemo(() => (
@@ -910,17 +895,18 @@ export function MaterialProfileIdentitySection({
     const shareableCompatibleIds = compatibleIds.filter(isShareable);
     const hasCompatiblePeer = orderedPrinterProfiles.some((printer) => printer.id !== ownerPrinterId && isShareable(printer.id));
     const canShare = Boolean(ownerPrinterId) && orderedPrinterProfiles.length > 0;
+    const previewColor = draft.colorHex || draft.color;
     return (
-        <div className="rounded-xl border p-3" style={{ borderColor: 'var(--border-subtle)', background: 'var(--surface-2)' }}>
-            <div className="ui-meta font-semibold uppercase tracking-wide mb-2">Material Profile</div>
-            <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
->>>>>>> 968a73d9
+        <div className="rounded-xl border p-4 space-y-4" style={{ borderColor: 'var(--border-subtle)', background: 'var(--surface-2)' }}>
+            <div className="flex gap-4 items-center">
+                <div aria-hidden="true" className="w-16 h-16 shrink-0 rounded-lg border flex items-center justify-center text-2xl"
+                    style={{ background: previewColor || 'var(--surface-1)', borderColor: 'var(--border-subtle)', color: previewColor ? '#fff' : 'var(--text-muted)' }}>●</div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1 min-w-0">
                 <LabeledInput
                     label={_(msg`Name`)}
                     value={draft.name}
                     onChange={(value) => onChange((prev) => ({ ...prev, name: value }))}
                 />
-<<<<<<< HEAD
                 <LabeledInput
                     label={_(msg`Manufacturer`)}
                     value={draft.brand}
@@ -954,10 +940,7 @@ export function MaterialProfileIdentitySection({
                     </div>
                 </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-=======
-            </div>
-            <div className="mt-2 grid grid-cols-1 items-end gap-2 md:grid-cols-2">
+            <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-2">
                 <LabeledMaterialColorSelect
                     value={draft.color}
                     onChange={(color) => onChange((prev) => ({ ...prev, color: color || undefined }))}
@@ -987,9 +970,7 @@ export function MaterialProfileIdentitySection({
                     </Tooltip>
                 )}
             </div>
-
-            <div className="mt-2 grid grid-cols-2 gap-2">
->>>>>>> 968a73d9
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <LabeledResinFamilySelect
                     label={_(msg`Resin Family`)}
                     value={draft.resinFamily}
@@ -2646,13 +2627,6 @@ type PluginLocalMaterialSettingsSectionsProps = {
 };
 
 export function PluginLocalMaterialSettingsSections(props: PluginLocalMaterialSettingsSectionsProps) {
-<<<<<<< HEAD
-    if (!props.adapter || props.adapter.fields.length === 0) return null;
-    return <PluginLocalMaterialSettingsSectionsContent {...props} adapter={props.adapter} />;
-}
-
-function PluginLocalMaterialSettingsSectionsContent({
-=======
     const { adapter } = props;
     // The early return lives here so the body's hooks run in the same order on every render:
     // the adapter follows the selected printer and settings mode, and can appear while mounted.
@@ -2661,7 +2635,6 @@ function PluginLocalMaterialSettingsSectionsContent({
 }
 
 function PluginLocalMaterialSettingsSectionsBody({
->>>>>>> 968a73d9
     outputFormat,
     adapter,
     localSettingsByOutput,
@@ -2670,15 +2643,11 @@ function PluginLocalMaterialSettingsSectionsBody({
     activeTabId: controlledActiveTabId,
     onActiveTabChange,
     showTabBar = true,
-<<<<<<< HEAD
     ctbTimingEnabled = false,
     ctbPwmInTimingTab = false,
-}: PluginLocalMaterialSettingsSectionsProps & { adapter: NonNullable<PluginLocalMaterialSettingsSectionsProps['adapter']> }) {
-=======
 }: PluginLocalMaterialSettingsSectionsProps & {
     adapter: NonNullable<PluginLocalMaterialSettingsSectionsProps['adapter']>;
 }) {
->>>>>>> 968a73d9
     const normalizedOutput = outputFormat.trim().toLowerCase();
     const tabs = React.useMemo(() => {
         const declared = [...(adapter.tabs ?? [])]
@@ -3109,13 +3078,10 @@ type ReplacementMaterialEditorShellProps = {
     adapter: ReturnType<typeof getProfileLocalMaterialSettingsAdapter> | null;
     localSettingsByOutput: LocalSettingsByOutputDraft;
     onLocalSettingsByOutputChange: React.Dispatch<React.SetStateAction<LocalSettingsByOutputDraft>>;
-<<<<<<< HEAD
     metaExtra?: React.ReactNode;
-=======
     printerProfiles?: Array<{ id: string; name: string }>;
     shareablePrinterIds?: string[];
     ownerPrinterId?: string;
->>>>>>> 968a73d9
 };
 
 export function ReplacementMaterialEditorShell({
@@ -3134,13 +3100,10 @@ export function ReplacementMaterialEditorShell({
     adapter,
     localSettingsByOutput,
     onLocalSettingsByOutputChange,
-<<<<<<< HEAD
     metaExtra,
-=======
     printerProfiles,
     shareablePrinterIds,
     ownerPrinterId,
->>>>>>> 968a73d9
 }: ReplacementMaterialEditorShellProps) {
     const measureRootRef = React.useRef<HTMLDivElement | null>(null);
     const [minBodyHeight, setMinBodyHeight] = React.useState<number | null>(null);
@@ -3201,11 +3164,7 @@ export function ReplacementMaterialEditorShell({
                 ctbPwmInTimingTab={outputFormat.trim().toLowerCase() === '.ctb' && Boolean(adapter?.fields.some((field) => field.key === 'projectorPwmPercent' || field.key === 'bottomProjectorPwmPercent'))}
             />
         );
-<<<<<<< HEAD
-    }, [adapter, draft, formatVersion, localSettingsByOutput, metaExtra, onDraftChange, onLocalSettingsByOutputChange, outputFormat, printerDitherBitDepth, printerPanelBitDepth, settingsMode]);
-=======
-    }, [adapter, draft, isMultiTankPrinter, localSettingsByOutput, onDraftChange, onLocalSettingsByOutputChange, outputFormat, ownerPrinterId, printerDitherBitDepth, printerPanelBitDepth, printerProfiles, settingsMode, shareablePrinterIds]);
->>>>>>> 968a73d9
+    }, [adapter, draft, formatVersion, isMultiTankPrinter, localSettingsByOutput, metaExtra, onDraftChange, onLocalSettingsByOutputChange, outputFormat, ownerPrinterId, printerDitherBitDepth, printerPanelBitDepth, printerProfiles, settingsMode, shareablePrinterIds]);
 
     React.useLayoutEffect(() => {
         const root = measureRootRef.current;

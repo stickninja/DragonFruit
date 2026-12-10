@@ -1,4 +1,5 @@
 import { normalizeFormatVersion, normalizeOutputFormat, normalizeSettingsMode, normalizeWebcamRotationDeg, DEFAULT_WEBCAM_ROTATION_DEG } from '@/features/profiles/outputFormatUtils';
+import { sanitizeResinQuantity, sanitizeUncuredDensityGPerMl } from '@/features/profiles/resinQuantity';
 
 type GithubRepoRef = {
   owner: string;
@@ -176,12 +177,21 @@ function sanitizeMaterialTemplate(input: unknown) {
     ? resinFamilyRaw
     : 'standard';
 
+  const color = boundedString(value.color, 7).toLowerCase();
+
   return {
     name,
     brand: boundedString(value.brand, 80) || 'Default',
+    colorName: boundedString(value.colorName, 80) || undefined,
+    colorHex: typeof value.colorHex === 'string' && /^#[0-9a-f]{6}$/i.test(value.colorHex.trim())
+      ? value.colorHex.trim().toUpperCase()
+      : undefined,
+    ...(/^#[0-9a-f]{6}$/.test(color) ? { color } : {}),
     currencyCode,
     bottlePrice: sanitizeNumber(value.bottlePrice, 0, 0, 1000000),
     bottleCapacityMl: sanitizeNumber(value.bottleCapacityMl, 1000, 1, 1000000),
+    resinQuantity: sanitizeResinQuantity(value.resinQuantity),
+    uncuredDensityGPerMl: sanitizeUncuredDensityGPerMl(value.uncuredDensityGPerMl),
     resinFamily,
     scaleCompensationPct: {
       x: sanitizeNumber((value as any).scaleCompensationPct?.x, 0, -100, 100),

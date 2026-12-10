@@ -101,7 +101,6 @@ export function resolveCompositeMaterialLabel(material: MaterialLabelInput | nul
   return normalized.length > 0 ? normalized : null;
 }
 
-<<<<<<< HEAD
 /** Short profile-list label; legacy profiles keep their original name. */
 export function resolveMaterialProfileListLabel(material: MaterialLabelInput | null | undefined): string | null {
   if (!material) return null;
@@ -111,7 +110,8 @@ export function resolveMaterialProfileListLabel(material: MaterialLabelInput | n
   const color = colorName || (/^#[0-9a-fA-F]{6}$/.test(colorHex) ? colorHex.toUpperCase() : '');
   const label = appendWithWordOverlap(name, color);
   return label || null;
-=======
+}
+
 /**
  * Drop a leading family word from a name that repeats it.
  *
@@ -126,5 +126,4 @@ export function stripFamilyPrefix(name: string | null | undefined, familyLabel: 
   const escaped = family.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const stripped = value.replace(new RegExp(`^${escaped}\\b[\\s\\-–—]*`, 'i'), '').trim();
   return stripped || value;
->>>>>>> 968a73d9
 }

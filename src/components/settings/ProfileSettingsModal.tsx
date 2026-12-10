@@ -3230,14 +3230,11 @@ export function ProfileSettingsModal({
     setEditMaterialDraft({
       name: selectedMaterial.name,
       brand: selectedMaterial.brand,
-<<<<<<< HEAD
       colorName: selectedMaterial.colorName,
       colorHex: selectedMaterial.colorHex,
-=======
       // The colour is part of the material meta: without it here, an edit that changed
       // it saved nothing and the profile reopened on the old value.
       color: selectedMaterial.color,
->>>>>>> 968a73d9
       currencyCode: selectedMaterial.currencyCode || 'USD',
       bottlePrice: selectedMaterial.bottlePrice,
       bottleCapacityMl: selectedMaterial.bottleCapacityMl,
@@ -3258,11 +3255,8 @@ export function ProfileSettingsModal({
       retractSpeedMmMin: selectedMaterial.retractSpeedMmMin,
       minimumAaAlphaPercent: selectedMaterial.minimumAaAlphaPercent,
       antiAliasingSettings: selectedMaterial.antiAliasingSettings ?? DEFAULT_MATERIAL_ANTI_ALIASING_SETTINGS,
-<<<<<<< HEAD
       ctbTimingV1: selectedMaterial.ctbTimingV1,
-=======
       compatiblePrinterProfileIds: selectedMaterial.compatiblePrinterProfileIds,
->>>>>>> 968a73d9
     });
     if (selectedPrinter) {
       setEditMaterialLocalSettingsByOutput(
@@ -3588,7 +3582,6 @@ export function ProfileSettingsModal({
     setIsMaterialEditorOpen(false);
   }, [editMaterialDraft, editMaterialLocalSettingsByOutput, selectedMaterial]);
 
-<<<<<<< HEAD
   const handleDuplicateEditedMaterial = React.useCallback(() => {
     if (!selectedMaterial || !selectedPrinter) return;
     const baseName = editMaterialDraft.name.trim() || selectedMaterial.name;
@@ -3632,12 +3625,11 @@ export function ProfileSettingsModal({
     const isOfficial = typeof profile.officialTemplateId === 'string' && profile.officialTemplateId.trim().length > 0;
     if (!isOfficial && profile.locked !== true) setIsMaterialEditorOpen(true);
   }, [handleSaveMaterialEdits, selectedMaterial]);
-=======
+
   const handleMaterialEditorTabChange = React.useCallback((tab: string) => {
     setMaterialEditorTab(tab);
     if (selectedPrinter) writeMaterialEditorTabByPrinter(selectedPrinter.id, tab);
   }, [selectedPrinter]);
->>>>>>> 968a73d9
 
   const handleApplySelectedPrinterOfficialUpdate = React.useCallback(() => {
     if (!selectedPrinterUpdate) return;
@@ -3694,11 +3686,8 @@ export function ProfileSettingsModal({
       retractSpeedMmMin: selectedMaterial.retractSpeedMmMin,
       minimumAaAlphaPercent: selectedMaterial.minimumAaAlphaPercent,
       antiAliasingSettings: selectedMaterial.antiAliasingSettings ?? DEFAULT_MATERIAL_ANTI_ALIASING_SETTINGS,
-<<<<<<< HEAD
       ctbTimingV1: selectedMaterial.ctbTimingV1,
-=======
       compatiblePrinterProfileIds: selectedMaterial.compatiblePrinterProfileIds,
->>>>>>> 968a73d9
       localSettingsByOutput: selectedMaterial.localSettingsByOutput,
       officialTemplateId: undefined,
       officialTemplateVersion: undefined,
@@ -5184,25 +5173,20 @@ export function ProfileSettingsModal({
                                   </Tooltip>
                                 )}
                                 {isLocked && <Lock className="w-3.5 h-3.5 shrink-0" />}
-<<<<<<< HEAD
-                                {material.colorHex && <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full border" style={{ background: material.colorHex, borderColor: 'var(--border-strong)' }} />}
-                                <span className="truncate">{resolveMaterialProfileListLabel(material) ?? material.name}</span>
-=======
-                                <FadeText className="min-w-0 flex-1">{material.name}</FadeText>
+                                <FadeText className="min-w-0 flex-1">{resolveMaterialProfileListLabel(material) ?? material.name}</FadeText>
                               </span>
                               <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap tabular-nums">
-                                {material.color && (
+                                {(material.colorHex || material.color) && (
                                   <span
                                     className="h-3.5 w-3.5 rounded-[4px]"
                                     style={{
-                                      background: material.color,
+                                      background: material.colorHex || material.color,
                                       boxShadow: 'inset 0 0 0 1px rgba(0, 0, 0, 0.35), 0 0 0 1px var(--border-subtle)',
                                     }}
                                     aria-hidden="true"
                                   />
                                 )}
                                 {Math.round(material.layerHeightMm * 1000)} μm
->>>>>>> 968a73d9
                               </span>
                             </div>
                           </button>
@@ -5656,7 +5640,6 @@ export function ProfileSettingsModal({
                     adapter={selectedLocalMaterialSettingsAdapter}
                     localSettingsByOutput={editMaterialLocalSettingsByOutput}
                     onLocalSettingsByOutputChange={setEditMaterialLocalSettingsByOutput}
-<<<<<<< HEAD
                     metaExtra={<div className="rounded-xl border p-3 space-y-2" style={{ borderColor: 'var(--border-subtle)', background: 'var(--surface-2)' }}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-semibold"><Trans>Color variants</Trans></span>
@@ -5685,11 +5668,9 @@ export function ProfileSettingsModal({
                     </div>
                     <p className="text-xs" style={{ color: 'var(--text-muted)' }}><Trans>Switching colors saves current edits. New color copies current edits into a separate material.</Trans></p>
                   </div>}
-=======
                     printerProfiles={profileState.printerProfiles}
                     shareablePrinterIds={editShareablePrinterIds}
                     ownerPrinterId={selectedMaterial?.printerProfileId}
->>>>>>> 968a73d9
                   />
                 ) : (
                   <>

@@ -365,13 +365,10 @@ export type MaterialProfile = {
     locked?: boolean;
     name: string;
     brand: string;
-<<<<<<< HEAD
     colorName?: string;
     colorHex?: string;
-=======
     /** Swatch colour, `#rrggbb`. Optional: older profiles have none. */
     color?: string;
->>>>>>> 968a73d9
     currencyCode: string;
     bottlePrice: number;
     bottleCapacityMl: number;
@@ -393,12 +390,9 @@ export type MaterialProfile = {
     minimumAaAlphaPercent: number;
     antiAliasingSettings: MaterialAntiAliasingSettings;
     localSettingsByOutput?: Record<string, LocalMaterialSettingsMap>;
-<<<<<<< HEAD
     ctbTimingV1?: CtbTimingConfigV1;
-=======
     /** Other printers this profile is shared with. The owner remains `printerProfileId`. */
     compatiblePrinterProfileIds?: string[];
->>>>>>> 968a73d9
 };
 
 function sanitizeCompatiblePrinterIds(value: unknown, ownerPrinterId?: string): string[] | undefined {
@@ -1146,12 +1140,9 @@ function createDefaultMaterials(printerProfiles: PrinterProfile[]): MaterialProf
 
     return getAllMaterialTemplates().map((template) => ({
         ...template,
-<<<<<<< HEAD
         colorName: normalizeMaterialColorName(template.colorName),
         colorHex: normalizeMaterialColorHex(template.colorHex),
-=======
         color: sanitizeMaterialColor((template as any).color),
->>>>>>> 968a73d9
         currencyCode: typeof (template as any).currencyCode === 'string' ? (template as any).currencyCode : 'USD',
         minimumAaAlphaPercent: normalizeMinimumAaAlphaPercent((template as any).minimumAaAlphaPercent, 35),
         antiAliasingSettings: sanitizeMaterialAntiAliasingSettings((template as any).antiAliasingSettings),
@@ -1405,12 +1396,9 @@ function sanitizeState(input: Partial<ProfileStoreState> | null | undefined): Pr
                         locked: materialProfile.locked === true,
                         name: profile.name,
                         brand: typeof (profile as any).brand === 'string' ? (profile as any).brand : 'Default',
-<<<<<<< HEAD
                         colorName: normalizeMaterialColorName(materialProfile.colorName),
                         colorHex: normalizeMaterialColorHex(materialProfile.colorHex),
-=======
                         color: sanitizeMaterialColor((profile as any).color),
->>>>>>> 968a73d9
                         currencyCode: typeof (profile as any).currencyCode === 'string' ? (profile as any).currencyCode.toUpperCase() : 'USD',
                         bottlePrice: Number((profile as any).bottlePrice) || 0,
                         bottleCapacityMl: Number((profile as any).bottleCapacityMl) || 1000,
@@ -1432,11 +1420,8 @@ function sanitizeState(input: Partial<ProfileStoreState> | null | undefined): Pr
                         minimumAaAlphaPercent: normalizeMinimumAaAlphaPercent((profile as any).minimumAaAlphaPercent, 35),
                         antiAliasingSettings: sanitizeMaterialAntiAliasingSettings((profile as any).antiAliasingSettings),
                         localSettingsByOutput: sanitizeLocalSettingsByOutput((profile as any).localSettingsByOutput),
-<<<<<<< HEAD
                         ctbTimingV1: sanitizeCtbTimingConfig(profile.ctbTimingV1),
-=======
                         compatiblePrinterProfileIds: sanitizeCompatiblePrinterIds((profile as any).compatiblePrinterProfileIds),
->>>>>>> 968a73d9
                     };
                 })
                 .filter((profile): profile is MaterialProfile => profile !== null)
@@ -2074,12 +2059,9 @@ export function addMaterialProfile(
         locked: (partial as any)?.locked === true,
         name: partial?.name?.trim() || `Material ${state.materialProfiles.length + 1}`,
         brand: partial?.brand?.trim() || 'Default',
-<<<<<<< HEAD
         colorName: normalizeMaterialColorName(partial?.colorName),
         colorHex: normalizeMaterialColorHex(partial?.colorHex),
-=======
         color: sanitizeMaterialColor(partial?.color),
->>>>>>> 968a73d9
         currencyCode: partial?.currencyCode?.trim().toUpperCase() || 'USD',
         bottlePrice: partial?.bottlePrice ?? 0,
         bottleCapacityMl: partial?.bottleCapacityMl ?? 1000,
@@ -2101,11 +2083,8 @@ export function addMaterialProfile(
         minimumAaAlphaPercent: normalizeMinimumAaAlphaPercent(partial?.minimumAaAlphaPercent, 35),
         antiAliasingSettings: sanitizeMaterialAntiAliasingSettings(partial?.antiAliasingSettings),
         localSettingsByOutput: sanitizeLocalSettingsByOutput(partial?.localSettingsByOutput),
-<<<<<<< HEAD
         ctbTimingV1: sanitizeCtbTimingConfig(partial?.ctbTimingV1),
-=======
         compatiblePrinterProfileIds: sanitizeCompatiblePrinterIds(partial?.compatiblePrinterProfileIds, printerProfileId),
->>>>>>> 968a73d9
     };
 
     setState(ensureActiveMaterialForActivePrinter({
@@ -2462,21 +2441,18 @@ export function updateMaterialProfile(id: string, updates: Partial<Omit<Material
             printerProfileId: profile.printerProfileId,
             locked: profile.locked,
             brand: updates.brand !== undefined ? updates.brand : profile.brand,
-<<<<<<< HEAD
             colorName: Object.prototype.hasOwnProperty.call(updates, 'colorName')
                 ? normalizeMaterialColorName(updates.colorName)
                 : profile.colorName,
             colorHex: Object.prototype.hasOwnProperty.call(updates, 'colorHex')
                 ? normalizeMaterialColorHex(updates.colorHex)
                 : profile.colorHex,
-=======
             // An explicit `color: undefined` is "remove the colour", not "leave it".
             // The editor sends exactly that when the user picks None, and testing the
             // value instead of the key kept the old colour on save.
             color: Object.prototype.hasOwnProperty.call(updates, 'color')
                 ? sanitizeMaterialColor(updates.color)
                 : profile.color,
->>>>>>> 968a73d9
             currencyCode: updates.currencyCode !== undefined ? updates.currencyCode.toUpperCase() : profile.currencyCode,
             resinQuantity: Object.prototype.hasOwnProperty.call(updates, 'resinQuantity')
                 ? sanitizeResinQuantity(updates.resinQuantity)
@@ -2802,12 +2778,9 @@ export function importPrinterBundle(payload: unknown): string {
             brand: typeof material.brand === 'string' && material.brand.trim().length > 0
                 ? material.brand.trim()
                 : 'Default',
-<<<<<<< HEAD
             colorName: normalizeMaterialColorName(material.colorName),
             colorHex: normalizeMaterialColorHex(material.colorHex),
-=======
             color: sanitizeMaterialColor(material.color),
->>>>>>> 968a73d9
             currencyCode: typeof material.currencyCode === 'string' && material.currencyCode.trim().length > 0
                 ? material.currencyCode.trim().toUpperCase()
                 : 'USD',
@@ -2831,11 +2804,8 @@ export function importPrinterBundle(payload: unknown): string {
             minimumAaAlphaPercent: normalizeMinimumAaAlphaPercent(material.minimumAaAlphaPercent, 35),
             antiAliasingSettings: sanitizeMaterialAntiAliasingSettings(material.antiAliasingSettings),
             localSettingsByOutput: sanitizeLocalSettingsByOutput(material.localSettingsByOutput),
-<<<<<<< HEAD
             ctbTimingV1: sanitizeCtbTimingConfig(material.ctbTimingV1),
-=======
             compatiblePrinterProfileIds: sanitizeCompatiblePrinterIds(material.compatiblePrinterProfileIds),
->>>>>>> 968a73d9
         }));
 
     const sourceTankMaterials = Array.isArray(sourcePrinter.tankMaterials)
