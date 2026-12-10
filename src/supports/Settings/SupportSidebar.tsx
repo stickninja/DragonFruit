@@ -151,9 +151,6 @@ function fieldFocusProps(
  * Main settings panel for support mode.
  * Displays presets and editable settings for tip, shaft, roots, base flare, and grid.
  */
-<<<<<<< HEAD
-export function SupportSidebar({ activeModelId = null, activePlateId = null, modelPlateId = null, plateModelIds = [], plateBounds = null, isPlateLocked = false }: { activeModelId?: string | null; activePlateId?: string | null; modelPlateId?: string | null; plateModelIds?: readonly string[]; plateBounds?: GridPreviewContext['plateBounds']; isPlateLocked?: boolean }) {
-=======
 /**
  * The target's settings, decoded from `entity`, its row in the store. Taking the
  * row keys a memoized read on it, so every edit to the support reads them again.
@@ -177,8 +174,7 @@ function runAutoBraceForStatus(translate: Parameters<typeof formatAutoBraceStatu
     }
 }
 
-export function SupportSidebar({ activeModelId = null }: { activeModelId?: string | null }) {
->>>>>>> 968a73d9
+export function SupportSidebar({ activeModelId = null, activePlateId = null, modelPlateId = null, plateModelIds = [], plateBounds = null, isPlateLocked = false }: { activeModelId?: string | null; activePlateId?: string | null; modelPlateId?: string | null; plateModelIds?: readonly string[]; plateBounds?: GridPreviewContext['plateBounds']; isPlateLocked?: boolean }) {
     const { _ } = useLingui();
     usePresetHotkeys();
     const autoBracingHotkeyActive = useActionActive('SUPPORTS', 'AUTO_BRACING');

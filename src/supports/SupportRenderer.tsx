@@ -14,11 +14,8 @@ import { subscribe, getSnapshot,
   type SupportState,
 } from './state';
 import { noteActivity } from '@/utils/debug/heartbeatContext';
-<<<<<<< HEAD
 import { getOptimizationPreviewRevision, getOptimizationRenderSnapshot, subscribeOptimizationPreview } from './optimization/optimizationPreview';
-=======
 import { getSceneClipPlanes } from '@/features/slicing/sceneClipStore';
->>>>>>> 968a73d9
 import {
     buildSupportPlacementPreviewBatch,
     resolvePlacementPreviewMaterial,
@@ -84,7 +81,6 @@ import { inlineRootBatchInstance } from './SupportPrimitives/Roots/inlineRootBat
 import { batchesInView, BATCHED_PASSES } from './rendering/batchCoverage';
 import { InstancedContactConeGroup, coneAxisSpan, type InstancedContactCone } from './SupportPrimitives/ContactCone/InstancedContactConeGroup';
 import { useBracePlacementState } from './SupportTypes/Brace/bracePlacementState';
-import { braceSpanDiameters } from './SupportTypes/Brace/braceSpanDiameters';
 import { useLeafPlacementState } from './SupportTypes/Leaf/leafPlacementState';
 import { useKickstandPlacementState } from './SupportTypes/Kickstand/kickstandPlacementState';
 import { useJointInteraction } from './SupportPrimitives/Joint/useJointInteraction';
@@ -615,13 +611,6 @@ function statesEqualExceptHover(a: SupportState, b: SupportState): boolean {
     return true;
 }
 
-<<<<<<< HEAD
-export const SupportRenderer = forwardRef<THREE.Group, SupportRendererProps>(({ mode, navigationLodActive = false, hidePlateContactPrimitives = false, clipLower, clipUpper, activeModelId = null, selectedModelIds = [], marqueeCandidateModelIds = EMPTY_SUPPORT_ID_LIST, hoverModelId = null, modelDropOffsetsById, modelFilterId = null, excludeModelId = null, excludeModelIds = [], passive = false, disableSelectionAndHover = false, ghostOpacity = 1, ghostRenderOrder = 100000, placementPreviews = EMPTY_PLACEMENT_PREVIEWS, interiorView = false, cavityGeometryByModelId, modelWorldInverseById }, ref) => {
-    const committedState = useSyncExternalStore(subscribe, getSnapshot);
-    useSyncExternalStore(subscribeOptimizationPreview, getOptimizationPreviewRevision, getOptimizationPreviewRevision);
-    const optimizationSnapshot = mode === 'support' ? getOptimizationRenderSnapshot() : null;
-    const state = optimizationSnapshot ?? committedState;
-=======
 let cachedNonHoverSnapshot: SupportState | null = null;
 function getSnapshotWithoutHover(): SupportState {
     const next = getSnapshot();
@@ -719,10 +708,14 @@ function buildInteriorBraceFilter(
 }
 
 export const SupportRenderer = forwardRef<THREE.Group, SupportRendererProps>(({ mode, navigationLodActive = false, hidePlateContactPrimitives = false, activeModelId = null, selectedModelIds = [], marqueeCandidateModelIds = EMPTY_SUPPORT_ID_LIST, hoverModelId = null, modelDropOffsetsById, modelFilterId = null, excludeModelId = null, excludeModelIds = [], passive = false, disableSelectionAndHover = false, ghostOpacity = 1, ghostRenderOrder = 100000, placementPreviews = EMPTY_PLACEMENT_PREVIEWS, interiorView = false, cavityGeometryByModelId, modelWorldInverseById, pointerSceneryModelIds }, ref) => {
-    const state = useSyncExternalStore(subscribe, getSnapshot);
-    const stableState = useSyncExternalStore(subscribe, getSnapshotWithoutHover);
-    const supportCollections = useSyncExternalStore(subscribe, getSupportCollectionsSnapshot);
->>>>>>> 968a73d9
+    const committedState = useSyncExternalStore(subscribe, getSnapshot);
+    useSyncExternalStore(subscribeOptimizationPreview, getOptimizationPreviewRevision, getOptimizationPreviewRevision);
+    const optimizationSnapshot = mode === 'support' ? getOptimizationRenderSnapshot() : null;
+    const state = optimizationSnapshot ?? committedState;
+    const committedStableState = useSyncExternalStore(subscribe, getSnapshotWithoutHover);
+    const stableState = optimizationSnapshot ?? committedStableState;
+    const committedSupportCollections = useSyncExternalStore(subscribe, getSupportCollectionsSnapshot);
+    const supportCollections = optimizationSnapshot ?? committedSupportCollections;
     noteActivity('support-mode:renderer');
     const resolvedSelection = useResolvedSelectionState();
     // These debug flags are all this renderer reads from the support settings, and
@@ -2109,16 +2102,8 @@ export const SupportRenderer = forwardRef<THREE.Group, SupportRendererProps>(({ 
             const endKnot = braceRenderKnotsById[brace.endKnotId];
             if (!startKnot || !endKnot) continue;
 
-<<<<<<< HEAD
             const { startDiameter: startHostDiameter, endDiameter: endHostDiameter } = resolveBraceEndpointDiameters(brace, startKnot, endKnot);
             const isTaperedBrace = Math.abs(startHostDiameter - endHostDiameter) > 1e-4;
-=======
-            const {
-                startDiameterMm: startHostDiameter,
-                endDiameterMm: endHostDiameter,
-                isTapered: isTaperedBrace,
-            } = braceSpanDiameters(brace, startKnot, endKnot);
->>>>>>> 968a73d9
 
             // A tapered brace carries both ends: the instanced batch draws the
             // taper as a cone instance, so it stays in the batch. Without that
@@ -3907,22 +3892,15 @@ export const SupportRenderer = forwardRef<THREE.Group, SupportRendererProps>(({ 
         <DraggedSupportContext.Provider value={draggedSupport}>
         <group ref={groupRef}>
             {/* Joint Creation Manager */}
-<<<<<<< HEAD
             {!optimizationSnapshot && <>
                 <JointCreationManager />
-                <JointGizmo />
+
+                {/* Joint Gizmo */}
+                <JointGizmo sceneRef={jointDragSceneRef} />
+                {/* Knot Gizmo (for sliding knots along shafts) */}
                 <KnotGizmo />
                 <BezierGizmoManager />
             </>}
-=======
-            <JointCreationManager />
-
-            {/* Joint Gizmo */}
-            <JointGizmo sceneRef={jointDragSceneRef} />
-            {/* Knot Gizmo (for sliding knots along shafts) */}
-            <KnotGizmo />
-            <BezierGizmoManager />
->>>>>>> 968a73d9
 
             {/* Joints are solids with no line form, so a simple view does not draw
                 them at all. Unmounted, not faded: a zero-alpha batch left mounted
