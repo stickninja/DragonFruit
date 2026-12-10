@@ -89,6 +89,14 @@ Payloads are `structuredClone`d on every push and every stack hop, so typed
 arrays (`Float32Array`, `Uint32Array`) survive and callers may mutate after
 pushing.
 
+A domain may defer its own pushes: `pushSupportEditHistory` queues its
+before/after pair and pushes it when the main thread idles, because the store
+clones each payload it keeps and that is tens of milliseconds on a large scene.
+Deferring is invisible to everyone else — a queued entry captures its snapshots
+immediately, and `registerPendingHistorySource` lets the store drain the queue
+before any other push and drop it on `clearHistory`, so stack order still
+follows real time.
+
 ## Dispatch semantics
 
 When `undo()` / `redo()` pops an entry, dispatch runs every registered handler
@@ -114,11 +122,14 @@ this is the **stranded-stack hazard** (see below).
    depending on the render tree — silently. Supports register via
    `useSupportHistoryHandlers()` at the app root (`src/app/page.tsx`); scene and
    mesh-smoothing register in always-mounted hooks.
-3. **Everything pushed to the stack needs a handler** — even a marker with no
-   undo behavior needs a pass-through (`() => true`). An unhandled entry strands
-   the stack: `undo()` pops it, finds no handler, and pushes it back forever.
-   Example: `SCENE_SLICED` (a post-slice marker) is registered as a pass-through
-   in `useSceneCollectionManager.ts`.
+3. **Everything pushed to the stack needs a handler.** An unhandled entry
+   strands the stack: `undo()` pops it, finds no handler, and pushes it back
+   forever. A marker with no undo behavior would need a pass-through
+   (`() => true`), but prefer not to push one. Each marker is a Ctrl+Z that does
+   nothing visible. The post-slice marker cost one per sliced plate, and after a
+   multi-plate slice undo looked broken. To learn whether the scene changed since
+   some point, subscribe to history changes instead (`subscribeHistoryChanges`,
+   as `useSlicedPlates` does).
 4. **A new push clears the redo stack.**
 5. **`origin` is stamped centrally** by `setHistoryOriginProvider`, not by
    domains. `subscribeHistoryOperations` drives tool restore + toast.
@@ -163,6 +174,45 @@ gesture so undo restores the complete selection atomically. Capture every model
 that the gesture may move, including linked peers; models omitted from
 `beforeTransforms` cannot be restored by the resulting entry.
 
+#### Bottom-anchored scaling
+
+Panel scaling, scale reset, and gizmo scaling preserve each mesh's lowest
+world-space Z, rather than its centre Z or a global lift target. Use
+`preserveModelBottom` from `src/features/scene/selectionLiftDrop.ts` with the
+model's transform from the start of the edit and the next candidate transform:
+
+```ts
+const anchored = preserveModelBottom(
+  { ...model, transform: beforeTransform },
+  nextTransform,
+);
+```
+
+The helper returns a cloned transform and adjusts only `position.z`, using the
+mesh vertices and the bounding-box centre offset, so tilted meshes are anchored
+to their actual lowest point. Retain the same before-transform throughout a live
+edit to avoid drift. Multi-selection scaling keeps horizontal spacing changes
+but anchors each model independently. Do not apply plate/lift snapping to scaling
+previews or commits: that would overwrite the preserved height. Record the
+adjusted position and scale together in the existing single history step.
+
+`src/components/organisms/panels/PreparePanelStack.tsx` routes scale edits and
+Reset Scale through the shared selection handlers even when exactly one model
+is selected. Do not send that single-model branch directly to
+`transformHook.setScale` or `transformHook.resetScale`: those setters update only
+the scale, not the compensating position. `TransformControls` uses its required
+`onScaleCommit` callback for scale-field blur and Reset Scale, independently of
+the generic `onTransformCommit` callback. This keeps scale history in one scene
+step without changing the existing move/rotation commit paths:
+
+```tsx
+onScaleChange={handleScaleSelectedModels}
+onResetScale={() => handleResetSelectedModels('scale')}
+onScaleCommit={handleSelectionTransformCommit}
+```
+
+See [Transform and Positioning](../workflows/transform-and-positioning.md).
+
 Three payload patterns exist:
 
 - **Inline state** — the common case for supports: the payload carries the full
@@ -170,9 +220,80 @@ Three payload patterns exist:
   undone and a remove re-added with cascades intact.
 - **Typed arrays** — mesh smoothing pushes `{ geometryKey, uniqueIds, before, after }`
   and the handler writes the recorded deltas back into the topology.
+  A stroke over faces longer than the brush is the exception: it splits them first
+  (`refineUnderStroke`), which changes the triangles, so it lands as a snapshot step
+  through `replaceModelGeometry` instead, under the same "Brush stroke" label.
 - **Snapshot references** — whole-scene actions push a `{ key }` pointing into
   `sceneSnapshotRegistry` (in `useSceneCollectionManager.ts`), which stores the
   heavy `{ before, after }` pairs with a 200-entry + ~300 MB-eviction budget.
+
+**A move is a delta, not a copy.** A transform step stores the model's before and
+after transform as `supportMoves` on the pair, and the history handler replays
+`transformSupportsForModel` (inverse on undo) instead of restoring a support
+state. The old path deep-cloned the whole support store twice per commit — tens
+of thousands of entities on a supported plate — which was the bulk of the
+pointerup stall on a drag. Only a caller that also changes support *content*
+(an explicit `supportBefore`/`supportAfter`) still takes the snapshot path. The
+same rule makes a transform pair cost no history budget: the geometry it shares
+with the live scene is not history memory, so the estimator skips live geometry
+and the pair never triggers a spill.
+
+### Disk-backed geometry spill
+
+A scene snapshot keeps its model objects, transforms and support state in RAM,
+but the geometry arrays can be moved to a **scratch store**
+(`src/features/scene/sceneSnapshotSpill.ts`): one file per history key in
+`dragonfruit-undo/`. The desktop app writes it from Rust (`src-tauri/src/undo_spill.rs`,
+under the system temp dir); a browser uses the origin private file system.
+The desktop app does not use the origin private file system because WebKit has no
+`FileSystemFileHandle.createWritable()` before Safari 26: in the WKWebView of
+macOS 12 to 15 every spill threw and each entry kept a whole scene in RAM.
+Only `BufferGeometry` attributes and indices, plus the pair's **support state**
+(JSON), move; model IDs, transforms, plates and printer stay in the pair, so the
+existing `applySceneSnapshot` restore path does not change.
+
+The support state matters as much as the meshes on a supported plate: a delete
+of a 20-model scene carries ~20,000 entities, and the pair holds its own deep
+copy. It is written verbatim (the per-type views *and* the canonical `supports`
+map). Do not reduce it to `supports`: the primitive collections (`roots`,
+`knots`) only exist as properties, and readers expect the views before the state
+reaches the store.
+
+- Snapshots spill when the registry's in-RAM geometry estimate exceeds the
+  ~300 MB budget. A model delete spills its entry immediately: the undo pair is
+  the only thing still holding the deleted meshes, so waiting for the budget
+  would keep a deleted model's geometry resident. Undo stays available;
+  rehydration reads the arrays back asynchronously.
+- A geometry still referenced by a live model, the clipboard or another
+  snapshot is not released, so sharing is preserved. The delete path passes the
+  surviving model list explicitly, because the scene ref has not committed yet
+  and the deleted models would still count as live.
+- Rehydration is lazy: the history handler applies the snapshot inside the
+  `before`/`after` pair after the scratch file is read. Missing scratch data
+  declines the restore rather than applying a half-empty mesh.
+- `releaseGeometryStorage` drops attributes, index, morph data, BVH and the
+  centered-position cache. GPU disposal alone left the arrays alive behind
+  stale fibers and render lists. It is only used for geometry nothing can draw
+  any more: the deferred-disposal queue keeps its arrays (a swapped mesh can
+  still be in a render list for a frame), and eviction schedules the release on
+  an idle callback that re-checks the retained set before touching anything.
+- Prepare's merged support geometry is per model and is released when the model
+  is deleted (the delete path calls `releasePrepareMergedSupportsFor`). The
+  entry is re-pointed at an empty geometry before its buffers go: a stale view,
+  mounted prop or fiber can still hold the entry object, and dropping only the
+  map slot left hundreds of MB alive. A *replaced* entry is different — the
+  previous mesh stays drawn until the replacement publishes, so that path keeps
+  its arrays and only frees the GPU buffers.
+- The mesh chunk store is swept when the scene empties too, not only when models
+  arrive; skipping the empty case retained every deleted model's compressed
+  mesh (~150-200 MB on a loaded scene).
+- Scratch files are removed when an entry is evicted or rehydrated, a 4 GB
+  ceiling evicts the oldest spilled entries, and `pruneSpilledSceneSnapshots`
+  removes orphans on startup.
+
+Spill is best-effort: when there is no store (a browser without `createWritable`), the disk is full, or a geometry
+uses an unsupported layout (interleaved/morph attributes), the snapshot stays in
+memory and the old bounded-history behaviour applies.
 
 ### Plates on the scene snapshot
 

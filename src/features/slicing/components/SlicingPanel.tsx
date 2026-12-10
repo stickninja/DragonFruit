@@ -15,8 +15,12 @@ import { ScrollableNumberField } from '@/components/ui/scrollableNumberField';
 import { StructuredDialogModal } from '@/components/ui/StructuredDialogModal';
 import { useFloatingPanelCollapse } from '@/components/layout/FloatingPanelStack';
 import { openProfileSettingsModal } from '@/components/settings/profileModalEvents';
+<<<<<<< HEAD
 import { openSettingsModal } from '@/components/settings/settingsModalEvents';
 import { derivePlateOutputPath, joinSliceOutputPath, type PlateSliceScope } from '@/features/slicing/plateSliceNaming';
+=======
+import { joinSliceOutputPath, type PlateSliceScope } from '@/features/slicing/plateSliceNaming';
+>>>>>>> 968a73d9
 import { plateNumberPlaceholder } from '@/features/scene/plates/plateMessages';
 import { MaterialAntiAliasingSection, type MaterialDraft } from '@/components/settings/profileFormAtoms';
 import {
@@ -40,8 +44,17 @@ import {
   type SliceExportArtifact,
   type SliceExportResult,
 } from '@/features/slicing/sliceExportOrchestrator';
+<<<<<<< HEAD
 import { resolveOutputFileExtension, resolveSlicingFormatDefinition } from '@/features/slicing/formats/registry';
 import { sliceProfileFingerprint } from '@/features/printing/ctbArtifact';
+=======
+import {
+  outputFormatIsFileExportable,
+  printerPresetRequiresNetworkConnection,
+  resolveOutputFileExtension,
+  resolveSlicingFormatDefinition,
+} from '@/features/slicing/formats/registry';
+>>>>>>> 968a73d9
 import { pluginNetworkFetch } from '@/utils/pluginNetworkBridge';
 import { resolveCompositeMaterialLabel } from '@/utils/materialLabel';
 import {
@@ -72,6 +85,7 @@ import {
 import { useKeyPressed } from '@/hotkeys/hotkeyStore';
 import { useLocaleFormat } from '@/hooks/useLocaleFormat';
 import type { LocaleFormat } from '@/utils/localeNumber';
+import { attemptAsync, withCleanupAsync } from '@/utils/compilerControlFlow';
 
 export type SliceIntent = 'file' | 'upload' | 'print' | 'preview' | 'uvtools';
 
@@ -91,16 +105,18 @@ interface SlicingPanelProps {
   activeModel: LoadedModel | null;
   estimatedLayerCountOverride?: number | null;
   estimatedLayerHeightMmOverride?: number | null;
-  estimatedVolumeLabelOverride?: string | null;
+  /**
+   * The plate's resin estimate, formatted by the caller.
+   *
+   * Not recomputed here: the app owns one volume model (mesh volume, supports and
+   * raft), and a second guess in the panel — a bounding box, which it used to fall
+   * back to — reported a box where the model has a shape.
+   */
+  estimatedVolumeLabel: string;
   /** The scene shot for a plate's file. The bed frames it: a batch writes one shot per bed. */
   captureSceneThumbnailPng?: (plateId?: string) => Promise<Uint8Array | null>;
   /** A run's first moment, with the bed it is slicing, so per-bed state is dropped for that bed. */
   onSliceRunStarted?: (context?: { plateId?: string }) => void;
-  onLayerPreviewGenerated?: (payload: {
-    layerIndex: number;
-    totalLayers: number;
-    pngBytes: Uint8Array;
-  }) => void;
   onSlicingFinished?: (payload: {
     totalLayers: number;
   }) => void;
@@ -120,7 +136,8 @@ interface SlicingPanelProps {
   onBenchmarkComplete?: (benchmark: SliceBenchmarkSnapshot) => void;
   onSliceTriggerRef?: React.MutableRefObject<(() => void) | null>;
   shouldAutoSlice?: boolean;
-  skipThumbnailCapture?: boolean;
+  /** True while a slice should skip the scene thumbnail; read when the slice starts. */
+  skipThumbnailCaptureRef?: React.RefObject<boolean>;
   onSlicingBusyChange?: (busy: boolean) => void;
   canUpload?: boolean;
   canPrint?: boolean;
@@ -184,10 +201,6 @@ function formatRemoteMaterialLabel(translate: Translate, materialName: string, s
 
 function formatRemoteMaterialIdLabel(translate: Translate, materialId: string): string {
   return translate(msg`${materialId} (Remote ID)`);
-}
-
-function formatLayerPreviewAlt(translate: Translate, layer: number): string {
-  return translate(msg`Layer ${layer} preview`);
 }
 
 // Phases reported by the native slicer arrive already worded from the backend, so
@@ -791,7 +804,7 @@ const AUTO_AA_PRESET_OPTIONS: ReadonlyArray<{
   { preset: 'raw', label: msg`Disabled`, desc: msg`Raw masks only.` },
   { preset: 'sharp', label: msg`Sharp`, desc: msg`Crisp text and details.` },
   { preset: 'balanced', label: msg`Balanced`, desc: msg`Printer-aware smoothing.` },
-  { preset: 'smooth', label: msg`Smooth`, desc: msg`Soft organic curves.` },
+  { preset: 'smooth', label: msg({ message: 'Smooth', context: 'Anti-aliasing preset' }), desc: msg`Soft organic curves.` },
 ];
 
 // AaAutoPreset is imported from autoAaPhysics.ts
@@ -804,17 +817,16 @@ export function SlicingPanel({
   activeModel,
   estimatedLayerCountOverride,
   estimatedLayerHeightMmOverride,
-  estimatedVolumeLabelOverride,
+  estimatedVolumeLabel,
   captureSceneThumbnailPng,
   onSliceRunStarted,
-  onLayerPreviewGenerated,
   onSlicingFinished,
   onSliceArtifactReady,
   onSlicePlateSliced,
   onBenchmarkComplete,
   onSliceTriggerRef,
   shouldAutoSlice,
-  skipThumbnailCapture,
+  skipThumbnailCaptureRef,
   onSlicingBusyChange,
   canUpload = false,
   canPrint = false,
@@ -860,6 +872,9 @@ export function SlicingPanel({
   const [displayProgressPercent, setDisplayProgressPercent] = useState(0);
   const [aaMode, setAaMode] = useState<'Off' | 'Blur' | '3DAA'>(resolveInitialAaMode);
   const [showOutOfBoundsWarningModal, setShowOutOfBoundsWarningModal] = useState(false);
+  /** A network-only printer that is offline cannot upload or print; the run needs a choice first. */
+  const [showPrinterNotConnectedModal, setShowPrinterNotConnectedModal] = useState(false);
+  const printerNotConnectedResolveRef = useRef<((proceed: boolean) => void) | null>(null);
   /** How many of a batch's files are already on disk, so the user can be asked before writing. */
   const [overwriteCollisionCount, setOverwriteCollisionCount] = useState(0);
   const overwriteWarningResolveRef = useRef<((proceed: boolean) => void) | null>(null);
@@ -951,9 +966,6 @@ export function SlicingPanel({
   });
   const [selectedRemoteMaterialName, setSelectedRemoteMaterialName] = useState<string | null>(null);
   const [isLoadingRemoteMaterial, setIsLoadingRemoteMaterial] = useState(false);
-  const [layerPreviewUrls, setLayerPreviewUrls] = useState<Array<string | null>>([]);
-  const [previewTotalLayers, setPreviewTotalLayers] = useState(0);
-  const [previewSelectedLayer, setPreviewSelectedLayer] = useState(1);
   const [lastBenchmark, setLastBenchmark] = useState<SliceBenchmarkSnapshot | null>(null);
   const [lastNativeError, setLastNativeError] = useState<string | null>(null);
   const [slicerEngineVersion, setSlicerEngineVersion] = useState<string | null>(null);
@@ -978,6 +990,22 @@ export function SlicingPanel({
     getPrinterReachabilityServerSnapshot,
   );
   const activePrinterProfile = useMemo(() => getActivePrinterProfile(profileState), [profileState]);
+  /**
+   * The format's own answer to "is there a file to keep". A format that only ever ships to a
+   * machine has nothing to save, so every save-shaped affordance — the file action, the
+   * UVTools handoff, the per-plate batch — is absent rather than disabled.
+   */
+  const canExportFile = outputFormatIsFileExportable(activePrinterProfile?.display.outputFormat);
+  /**
+   * Whether this printer's format only exists to be delivered to the machine. Such a profile has
+   * no file to fall back to, so the network job is the whole point of it — and when it is
+   * offline there is nothing for the slice to do unless the user asks for a plain preview.
+   */
+  const printerRequiresNetworkConnection = useMemo(
+    () => printerPresetRequiresNetworkConnection(activePrinterProfile),
+    [activePrinterProfile],
+  );
+  const isPrinterConnected = activePrinterProfile?.networkConnection?.connected === true;
   const networkUiAdapter = useMemo(
     () => getProfileNetworkUiAdapter(activePrinterProfile?.networkSupport),
     [activePrinterProfile?.networkSupport],
@@ -1068,7 +1096,7 @@ export function SlicingPanel({
     });
   }, [aaMode, aaQualityMode, autoDetectedResinType, blurGraySourceMode]);
 
-  const autoLutCurveLabel = autoDetectedResinType === 'clear' ? _(msg`Clear`) : _(msg`Opaque`);
+  const autoLutCurveLabel = autoDetectedResinType === 'clear' ? _(msg({ message: 'Clear', context: 'Resin type' })) : _(msg({ message: 'Opaque', context: 'Resin type' }));
 
   const sessionAaOverrideEnabled = sessionAaOverrideDraft?.antiAliasingSettings?.enableOverride === true;
   const materialProfileAaOverrideEnabled = activeMaterialProfile?.antiAliasingSettings?.enableOverride === true;
@@ -1266,7 +1294,7 @@ export function SlicingPanel({
    * whatever the selector last said — the button then reads and slices like a single run, which
    * is what a one-bed scene is.
    */
-  const effectiveSlicePlateScope: SlicePlateScope = singlePlate ? 'current_plate' : slicePlateScope;
+  const effectiveSlicePlateScope: SlicePlateScope = singlePlate || !canExportFile ? 'current_plate' : slicePlateScope;
   /** The models the slice covers: one plate's, or every visible one. */
   const plateModelIdSet = useMemo(
     () => (activePlateSliceScope ? new Set(activePlateSliceScope.modelIds) : null),
@@ -1294,6 +1322,21 @@ export function SlicingPanel({
     overwriteWarningResolveRef.current = resolve;
     setOverwriteCollisionCount(collisions);
   }), []);
+  /**
+   * Asked when the printer cannot take the run. True means "slice it anyway, as a plain
+   * preview" — the one thing a disconnected network-only printer can still do locally.
+   */
+  const requestPrinterConnectedConfirmation = useCallback(() => new Promise<boolean>((resolve) => {
+    printerNotConnectedResolveRef.current?.(false);
+    printerNotConnectedResolveRef.current = resolve;
+    setShowPrinterNotConnectedModal(true);
+  }), []);
+  const settlePrinterNotConnectedConfirmation = useCallback((proceed: boolean) => {
+    const resolve = printerNotConnectedResolveRef.current;
+    printerNotConnectedResolveRef.current = null;
+    setShowPrinterNotConnectedModal(false);
+    resolve?.(proceed);
+  }, []);
   const settleOverwriteConfirmation = useCallback((proceed: boolean) => {
     const resolve = overwriteWarningResolveRef.current;
     overwriteWarningResolveRef.current = null;
@@ -1312,20 +1355,30 @@ export function SlicingPanel({
     outOfBoundsWarningResolveRef.current = null;
     overwriteWarningResolveRef.current?.(false);
     overwriteWarningResolveRef.current = null;
+    printerNotConnectedResolveRef.current?.(false);
+    printerNotConnectedResolveRef.current = null;
   }, []);
   const activePrinterProfileId = (activePrinterProfile?.id ?? '').trim();
   const isShiftHeld = useKeyPressed('shift');
 
   const uvToolsSettings = useMemo(() => getSavedUvToolsSettings(), []);
-  const canUvTools = uvToolsSettings.enabled;
+  // UVTools is handed a file, so it needs one this format is willing to write.
+  const canUvTools = uvToolsSettings.enabled && canExportFile;
+
+  /** Where a slice goes when the intent it wanted is not on offer. */
+  const fallbackSliceIntent = useMemo<SliceIntent>(() => {
+    if (canExportFile) return 'file';
+    return canUpload ? 'upload' : 'preview';
+  }, [canExportFile, canUpload]);
 
   const effectiveSliceIntent = useMemo<SliceIntent>(() => {
     if (isShiftHeld) return 'preview';
-    if (sliceIntent === 'upload' && !canUpload) return 'file';
-    if (sliceIntent === 'print' && !canPrint) return 'file';
-    if (sliceIntent === 'uvtools' && !canUvTools) return 'file';
+    if (sliceIntent === 'file' && !canExportFile) return fallbackSliceIntent;
+    if (sliceIntent === 'uvtools' && !canUvTools) return fallbackSliceIntent;
+    if (sliceIntent === 'upload' && !canUpload) return fallbackSliceIntent;
+    if (sliceIntent === 'print' && !canPrint) return fallbackSliceIntent;
     return sliceIntent;
-  }, [canPrint, canUpload, canUvTools, isShiftHeld, sliceIntent]);
+  }, [canExportFile, canPrint, canUpload, canUvTools, fallbackSliceIntent, isShiftHeld, sliceIntent]);
   // 'preview' is always available regardless of network state
   // A slice is a plate's output, so it is named for the plate: its own name, or — in a
   // one-bed scene whose bed has no name — the first model standing on it, which is the
@@ -1363,29 +1416,6 @@ export function SlicingPanel({
     map[activePrinterProfileId] = sliceIntent;
     writeSliceIntentByPrinterProfile(map);
   }, [activePrinterProfileId, sliceIntent]);
-
-  const estimatedVolumeLabel = useMemo(() => {
-    if (estimatedVolumeLabelOverride && estimatedVolumeLabelOverride.trim().length > 0) {
-      return estimatedVolumeLabelOverride;
-    }
-
-    if (visibleModels.length === 0) return '—';
-
-    let totalMm3 = 0;
-    for (const model of visibleModels) {
-      const bbox = model.geometry.bbox;
-      const sizeX = Math.max(0, bbox.max.x - bbox.min.x);
-      const sizeY = Math.max(0, bbox.max.y - bbox.min.y);
-      const sizeZ = Math.max(0, bbox.max.z - bbox.min.z);
-      const sx = Math.abs(model.transform.scale.x || 1);
-      const sy = Math.abs(model.transform.scale.y || 1);
-      const sz = Math.abs(model.transform.scale.z || 1);
-      totalMm3 += (sizeX * sx) * (sizeY * sy) * (sizeZ * sz);
-    }
-
-    const ml = totalMm3 / 1000;
-    return fmt.quantity(ml, 2, 'ml');
-  }, [estimatedVolumeLabelOverride, visibleModels, fmt]);
 
   const effectiveLayerHeightMm = useMemo(() => {
     if (showRemoteOfflineLayerHeightOverride) {
@@ -1708,6 +1738,11 @@ export function SlicingPanel({
   }, [remoteOfflineLayerHeightMm]);
 
   const resolvedMaterialLabel = useMemo(() => {
+    // A multi-tank printer has no single active material: the tanks carry their own.
+    if (activePrinterProfile?.materialMode === 'multiTank') {
+      return _(msg({ message: 'Multi-Tank', comment: 'Material value for a printer whose resin is split across tanks.' }));
+    }
+
     if (showRemoteOfflineLayerHeightOverride) {
       return 'N/A';
     }
@@ -1724,6 +1759,7 @@ export function SlicingPanel({
     return resolveCompositeMaterialLabel(effectiveMaterialProfile) ?? effectiveMaterialProfile?.name ?? _(msg`No material selected`);
   }, [
     _,
+    activePrinterProfile?.materialMode,
     activePrinterProfile?.networkConnection?.selectedMaterialName,
     effectiveMaterialProfile,
     isLoadingRemoteMaterial,
@@ -1778,22 +1814,12 @@ export function SlicingPanel({
     };
   }, [progressPercent, showSlicingModal]);
 
-  const clearLayerPreviewUrls = useCallback(() => {
-    setLayerPreviewUrls((previous) => {
-      for (const url of previous) {
-        if (url) URL.revokeObjectURL(url);
-      }
-      return [];
-    });
-  }, []);
-
   useEffect(() => {
     return () => {
       slicingAbortControllerRef.current?.abort();
-      clearLayerPreviewUrls();
       onSlicingBusyChange?.(false);
     };
-  }, [clearLayerPreviewUrls, onSlicingBusyChange]);
+  }, [onSlicingBusyChange]);
 
   useEffect(() => {
     if (!isSlicingZip) {
@@ -1822,43 +1848,46 @@ export function SlicingPanel({
     setIsLoadingRemoteMaterial(true);
 
     void (async () => {
-      try {
-        const response = await pluginNetworkFetch({
-          pluginId: networkUiAdapter.pluginId,
-          operation: networkUiAdapter.operations.materials,
-          host: remoteMaterialHost,
+      await withCleanupAsync(async () => {
+        const attempted = await attemptAsync(async () => {
+          const response = await pluginNetworkFetch({
+            pluginId: networkUiAdapter.pluginId,
+            operation: networkUiAdapter.operations.materials,
+            host: remoteMaterialHost,
+          });
+
+          const payload = await response.json().catch(() => ({} as Record<string, unknown>));
+          const listRaw = Array.isArray((payload as { materials?: unknown }).materials)
+            ? (payload as { materials: unknown[] }).materials
+            : [];
+
+          const materials: RemoteMaterialProfile[] = listRaw
+            .map<RemoteMaterialProfile | null>((item) => {
+              const value = item as Partial<RemoteMaterialProfile>;
+              if (typeof value?.id !== 'string' || typeof value?.name !== 'string') return null;
+              return {
+                id: value.id,
+                name: value.name,
+                locked: value.locked === true ? true : undefined,
+              };
+            })
+            .filter((item): item is RemoteMaterialProfile => item !== null);
+
+          const selected = materials.find((material) => material.id === selectedRemoteMaterialId) ?? null;
+          if (!cancelled) {
+            setSelectedRemoteMaterialName(selected?.name ?? null);
+          }
         });
-
-        const payload = await response.json().catch(() => ({} as Record<string, unknown>));
-        const listRaw = Array.isArray((payload as { materials?: unknown }).materials)
-          ? (payload as { materials: unknown[] }).materials
-          : [];
-
-        const materials: RemoteMaterialProfile[] = listRaw
-          .map<RemoteMaterialProfile | null>((item) => {
-            const value = item as Partial<RemoteMaterialProfile>;
-            if (typeof value?.id !== 'string' || typeof value?.name !== 'string') return null;
-            return {
-              id: value.id,
-              name: value.name,
-              locked: value.locked === true ? true : undefined,
-            };
-          })
-          .filter((item): item is RemoteMaterialProfile => item !== null);
-
-        const selected = materials.find((material) => material.id === selectedRemoteMaterialId) ?? null;
-        if (!cancelled) {
-          setSelectedRemoteMaterialName(selected?.name ?? null);
+        if (!attempted.ok) {
+          if (!cancelled) {
+            setSelectedRemoteMaterialName(null);
+          }
         }
-      } catch {
-        if (!cancelled) {
-          setSelectedRemoteMaterialName(null);
-        }
-      } finally {
+      }, () => {
         if (!cancelled) {
           setIsLoadingRemoteMaterial(false);
         }
-      }
+      });
     })();
 
     return () => {
@@ -1925,6 +1954,7 @@ export function SlicingPanel({
 
     // A batch writes files into the folder it picked: the intent menus are the single-plate
     // flow's, and none of them means "all of them at once".
+<<<<<<< HEAD
     const intentForRun: SliceIntent = batch ? 'file' : effectiveSliceIntent;
     const jobTime = batch?.timestamp ?? new Date();
     const jobFilename = resolveSliceFilenameFormat(sliceFilenameFormat, {
@@ -1939,15 +1969,35 @@ export function SlicingPanel({
     }
     const suggestedOutputName = appendSliceExtension(jobFilename.basename, outputExtension);
     const canonicalBaseName = suggestedOutputName.slice(0, suggestedOutputName.lastIndexOf('.'));
+=======
+    let intentForRun: SliceIntent = batch ? 'file' : effectiveSliceIntent;
+>>>>>>> 968a73d9
 
+    // A network-only printer that is not connected can neither upload nor print, and this
+    // format has no file to fall back to - so every run, preview included, ends with nothing
+    // the user can use. Say so before the work is spent, and offer the one thing that still
+    // works: a plain slice, kept as a preview.
+    if (!batch && printerRequiresNetworkConnection && !isPrinterConnected) {
+      if (!(await requestPrinterConnectedConfirmation())) return false;
+      intentForRun = 'preview';
+    }
+
+    // The name the slice is written under, also offered in the save dialog so the two agree.
+    const outputBaseName = scopeFilenameBase ?? sliceFilenameBase;
     const proceed = await Promise.resolve(
       onBeforeSliceStart?.(
         intentForRun,
+<<<<<<< HEAD
         {
           ...(batch ? { destinationDirectory: batch.destinationDirectory } : {}),
           baseName: canonicalBaseName,
           suggestedOutputName,
         },
+=======
+        batch
+          ? { destinationDirectory: batch.destinationDirectory, baseName: outputBaseName }
+          : { baseName: outputBaseName },
+>>>>>>> 968a73d9
       ) ?? true,
     ).catch(() => false);
     if (!proceed) {
@@ -1974,10 +2024,9 @@ export function SlicingPanel({
     setShowSlicingModal(true);
     setSlicingModalStage('running');
     onSlicingBusyChange?.(true);
-    clearLayerPreviewUrls();
-    setPreviewTotalLayers(0);
-    setPreviewSelectedLayer(1);
-    onSliceIntentChanged?.(effectiveSliceIntent);
+    // Report what this run actually is: a preview chosen in the not-connected dialog is a
+    // preview everywhere downstream, whatever the menu still remembers.
+    onSliceIntentChanged?.(intentForRun);
     onSliceRunStarted?.(scope ? { plateId: scope.plateId } : undefined);
 
     // Fire scene save concurrently — it's best-effort and independent of mesh preparation.
@@ -1993,29 +2042,32 @@ export function SlicingPanel({
     let rasterAccumulatedMs = 0;
     let slicingPhaseStartMs: number | null = null;
     let exportThumbnailPng: Uint8Array | null = null;
-    let completedTotalLayers = 0;
     let slicingSucceeded = false;
     let completedTotalLayersFromResult = 0;
 
-    try {
-      // Proactively clean stale temp files (older than 1 hour) before starting new slice
-      // to prevent disk space exhaustion from repeated auto-slicing.
-      await cleanupStalePrintTempArtifacts(60 * 60).catch((err) => {
-        console.warn('[Slicing] Failed to cleanup stale temp artifacts before slice:', err);
-      });
+    await withCleanupAsync(async () => {
+      const attempted2 = await attemptAsync(async () => {
+        // Proactively clean stale temp files (older than 1 hour) before starting new slice
+        // to prevent disk space exhaustion from repeated auto-slicing.
+        await cleanupStalePrintTempArtifacts(60 * 60).catch((err) => {
+          console.warn('[Slicing] Failed to cleanup stale temp artifacts before slice:', err);
+        });
 
-      if (captureSceneThumbnailPng && !skipThumbnailCapture) {
-        try {
-          exportThumbnailPng = await captureSceneThumbnailPng(scope?.plateId ?? undefined);
-          console.info('[Slicing] Scene thumbnail capture result', {
-            hasThumbnail: Boolean(exportThumbnailPng && exportThumbnailPng.length > 0),
-            bytes: exportThumbnailPng?.length ?? 0,
+        if (captureSceneThumbnailPng && !skipThumbnailCaptureRef?.current) {
+          const attempted = await attemptAsync(async () => {
+            exportThumbnailPng = await captureSceneThumbnailPng(scope?.plateId ?? undefined);
+            console.info('[Slicing] Scene thumbnail capture result', {
+              hasThumbnail: Boolean(exportThumbnailPng && exportThumbnailPng.length > 0),
+              bytes: exportThumbnailPng?.length ?? 0,
+            });
           });
-        } catch (thumbnailError) {
-          console.warn('[Slicing] Scene thumbnail capture failed, continuing with layer preview fallback.', thumbnailError);
+          if (!attempted.ok) {
+            const thumbnailError = attempted.error;
+            console.warn('[Slicing] Scene thumbnail capture failed, continuing with layer preview fallback.', thumbnailError);
+          }
         }
-      }
 
+<<<<<<< HEAD
       // A plate's file is named for the plate, beside the chosen path; a plain
       // run keeps the name and destination it always had.
       const outputBaseName = canonicalBaseName;
@@ -2121,153 +2173,226 @@ export function SlicingPanel({
                   : rawRemainingMs;
                 smoothedMetricsRef.current.remainingMs = smoothedRemaining;
                 setEstimatedRemainingMs(smoothedRemaining);
+=======
+        const result = await runSliceExportOrchestrator({
+          models: scopeModels,
+          excludedModelIds,
+          ...(scope
+            ? {
+                plateVolumeBoundsMm: scope.volumeBoundsMm,
+                plateOffsetMm: scope.offsetMm,
+>>>>>>> 968a73d9
               }
+            : {}),
+          printerProfile: activePrinterProfile,
+          materialProfile: materialProfileForSlicing,
+          filenameBase: outputBaseName || activePrinterProfile.name || 'slice_export',
+          // Written where the save step said, under the name the user kept or typed there: a
+          // plate's name went into that path already, as the dialog's suggestion or as a batch's
+          // file name. Renaming it here wrote the file a second time beside the chosen one.
+          outputPath: resolvedOutputPath.length > 0 ? resolvedOutputPath : null,
+          antiAliasing: {
+            preset: aaAutoPreset,
+            override: sessionAaOverrideDraft,
+            lutCurves: savedCurves,
+          },
+          ditherEnabled: effectiveDitherEnabledForSlice,
+          ditherBitDepth: effectiveDitherBitDepthForSlice,
+          ditherDeviceGamma: effectiveDitherDeviceGammaForSlice,
+
+          outputMode: 'return',
+          exportThumbnailPng,
+          abortSignal: abortController.signal,
+          onProgress: (done, total, phase) => {
+            const phaseKind = resolveSlicingPhaseKind(phase);
+            const isSlicingPhase = phaseKind === 'slicing';
+            const isPreSlicingPhase = phaseKind === 'preparing' || phaseKind === 'staging';
+            const safeTotal = Math.max(1, total);
+            const safeDone = Math.max(0, Math.min(done, safeTotal));
+            setCurrentPhase(phase);
+            setSliceStatus(phase);
+
+            if (isSlicingPhase) {
+              hasSlicingProgressStartedRef.current = true;
             }
-          } else if (rasterStartedMs != null) {
-            rasterAccumulatedMs += nowMs - rasterStartedMs;
-            rasterStartedMs = null;
-            setCurrentRasterMs(rasterAccumulatedMs);
-            setLiveLayersPerSec(null);
-            setEstimatedRemainingMs(null);
-          } else {
-            setLiveLayersPerSec(null);
-            setEstimatedRemainingMs(null);
-          }
-        },
-        onLayerPreview: (layerIndex, totalLayers, pngBytes) => {
-          completedTotalLayers = Math.max(completedTotalLayers, totalLayers);
-          onLayerPreviewGenerated?.({
-            layerIndex,
-            totalLayers,
-            pngBytes,
-          });
-          const blobBytes = Uint8Array.from(pngBytes);
-          const blob = new Blob([blobBytes.buffer], { type: 'image/png' });
-          const nextUrl = URL.createObjectURL(blob);
-          setLayerPreviewUrls((previous) => {
-            const next = previous.slice();
-            const requiredLength = Math.max(totalLayers, layerIndex + 1);
-            if (next.length < requiredLength) {
-              next.length = requiredLength;
+
+            if (!hasSlicingProgressStartedRef.current && isPreSlicingPhase) {
+              // Keep pre-slice phases (Preparing / Staging) at zero progress.
+              setProgressDone(0);
+              setProgressTotal(1);
+            } else {
+              // Once slicing begins, keep progress in sync across Encoding/Finalizing/Handoff
+              // so the bar and counter don't appear to stall near completion.
+              setProgressDone(safeDone);
+              setProgressTotal(safeTotal);
             }
-            const prevUrl = next[layerIndex];
-            if (prevUrl) URL.revokeObjectURL(prevUrl);
-            next[layerIndex] = nextUrl;
-            return next;
-          });
-          setPreviewTotalLayers(totalLayers);
-          setPreviewSelectedLayer((previousLayer) => {
-            if (!Number.isFinite(previousLayer) || previousLayer <= 0) {
-              return Math.max(1, Math.min(totalLayers, layerIndex + 1));
+
+            if (typeof window !== 'undefined') {
+              window.dispatchEvent(new CustomEvent('dragonfruit:slicing-progress', {
+                detail: {
+                  phase,
+                  done: safeDone,
+                  total: safeTotal,
+                },
+              }));
             }
-            return Math.max(1, Math.min(totalLayers, previousLayer));
-          });
-        },
-      });
 
-      setCurrentPhase('Encoding');
-      // i18n-ignore: sliceStatus is never rendered
-      setSliceStatus('Encoding');
+            const nowMs = performance.now();
 
-      const runEndMs = performance.now();
-      completedTotalLayersFromResult = Math.max(completedTotalLayersFromResult, result.benchmark.totalLayers ?? 0);
-      if (rasterStartedMs != null) {
-        rasterAccumulatedMs += runEndMs - rasterStartedMs;
-      }
+            if (isSlicingPhase) {
+              setSlicingLayerDone(safeDone);
+              setSlicingLayerTotal(safeTotal);
 
-      const elapsedMs = runEndMs - runStartMs;
-      const benchmarkTotalMs = result.benchmark.totalElapsedMs;
-      const benchmarkCoreMs = result.benchmark.coreSlicingMs;
-      setCurrentElapsedMs(benchmarkTotalMs);
-      setCurrentRasterMs(benchmarkCoreMs ?? rasterAccumulatedMs);
-      setLastBenchmark(result.benchmark);
+              if (slicingPhaseStartMs == null) {
+                slicingPhaseStartMs = nowMs;
+              }
+              if (rasterStartedMs == null) {
+                rasterStartedMs = nowMs;
+              }
+              setCurrentRasterMs(rasterAccumulatedMs + (nowMs - rasterStartedMs));
 
-      const effectiveElapsedMs = benchmarkTotalMs || elapsedMs;
-      const effectiveCoreMs = benchmarkCoreMs ?? rasterAccumulatedMs;
-      const effectiveMeshPrepMs = result.benchmark.meshPrepMs ?? 0;
-      const effectivePostRasterMs = Math.max(
-        0,
-        effectiveElapsedMs - effectiveCoreMs - effectiveMeshPrepMs,
-      );
+              // Compute speed from cumulative elapsed time to avoid burst-induced spikes
+              // when progress events are delivered in batches.
+              const phaseElapsedMs = Math.max(1, nowMs - slicingPhaseStartMs);
+              if (safeDone > 0 && phaseElapsedMs > 300) {
+                const rawRate = (safeDone * 1000) / phaseElapsedMs;
+                const alpha = 0.2;
+                const priorRate = smoothedMetricsRef.current.layersPerSec;
+                const smoothedRate = priorRate > 0
+                  ? ((1 - alpha) * priorRate + alpha * rawRate)
+                  : rawRate;
+                smoothedMetricsRef.current.layersPerSec = smoothedRate;
+                setLiveLayersPerSec(smoothedRate);
 
-      console.groupCollapsed('[SlicingPerf] Native slicing summary');
-      console.log({
-        backend: result.backend,
-        outputFormat: result.outputFormat,
-        totalElapsedMs: Number(effectiveElapsedMs.toFixed(2)),
-        meshPrepMs: Number(effectiveMeshPrepMs.toFixed(2)),
-        rasterizingMs: Number(effectiveCoreMs.toFixed(2)),
-        postRasterMs: Number(effectivePostRasterMs.toFixed(2)),
-        totalLayers: result.benchmark.totalLayers,
-        layersPerSecond: result.benchmark.layersPerSecond,
-        artifactBytes: result.artifact?.byteSize ?? null,
-      });
-      console.info(
-        '[SlicingPerf] Detailed worker stage timing (raster/pack/zip) is emitted by native Rust logs with the same prefix.',
-      );
-      console.groupEnd();
+                const remaining = Math.max(0, safeTotal - safeDone);
+                if (smoothedRate > 0) {
+                  const rawRemainingMs = (remaining / smoothedRate) * 1000;
+                  const priorRemaining = smoothedMetricsRef.current.remainingMs;
+                  const smoothedRemaining = priorRemaining > 0
+                    ? ((1 - alpha) * priorRemaining + alpha * rawRemainingMs)
+                    : rawRemainingMs;
+                  smoothedMetricsRef.current.remainingMs = smoothedRemaining;
+                  setEstimatedRemainingMs(smoothedRemaining);
+                }
+              }
+            } else if (rasterStartedMs != null) {
+              rasterAccumulatedMs += nowMs - rasterStartedMs;
+              rasterStartedMs = null;
+              setCurrentRasterMs(rasterAccumulatedMs);
+              setLiveLayersPerSec(null);
+              setEstimatedRemainingMs(null);
+            } else {
+              setLiveLayersPerSec(null);
+              setEstimatedRemainingMs(null);
+            }
+          },
+        });
 
-      setLifetimeTelemetry((prev) => ({
-        runCount: prev.runCount + 1,
-        totalElapsedMs: prev.totalElapsedMs + effectiveElapsedMs,
-        totalRasterMs: prev.totalRasterMs + effectiveCoreMs,
-        lastElapsedMs: effectiveElapsedMs,
-        lastRasterMs: effectiveCoreMs,
-        lastBackend: result.backend,
-      }));
-
-      setCurrentPhase('Ready');
-      // i18n-ignore: sliceStatus is never rendered
-      setSliceStatus(`Generated ${result.outputFormat} via native Rust backend.`);
-      // A batch reaches "finished" once, at the end: one plate of several is not the run's end,
-      // and the modal would otherwise announce every plate but the last.
-      if (!batch) setSlicingModalStage('finished');
-      slicingSucceeded = true;
-      if (result.artifact) {
-        if (batch) {
-          const plateTotalLayers = Math.max(
-            1,
-            completedTotalLayers,
-            completedTotalLayersFromResult,
-            result.benchmark.totalLayers ?? 0,
-          );
-          batch.completed.push({
-            artifact: result.artifact,
-            ...(scope ? { plateId: scope.plateId } : {}),
-            ...(result.artifact.nativeTempPath ? { savedPath: result.artifact.nativeTempPath } : {}),
-            totalLayers: plateTotalLayers,
-          });
-          onSlicePlateSliced?.(result.artifact, {
-            ...(scope ? { plateId: scope.plateId } : {}),
-            ...(result.artifact.nativeTempPath ? { savedPath: result.artifact.nativeTempPath } : {}),
-            totalLayers: plateTotalLayers,
-          });
-        } else {
-          onSliceArtifactReady?.(result.artifact, scope ? { plateId: scope.plateId } : undefined);
-        }
-      }
-      if (result.benchmark) {
-        onBenchmarkComplete?.(result.benchmark);
-      }
-    } catch (error) {
-      if ((error as { name?: string } | null)?.name === 'AbortError') {
-        setCurrentPhase('Cancelled');
+        setCurrentPhase('Encoding');
         // i18n-ignore: sliceStatus is never rendered
-        setSliceStatus('Cancelled');
-        setSlicingModalStage('cancelled');
-      } else {
-        console.error('Slice ZIP export failed:', error);
-        const message = error instanceof Error ? error.message : 'Unknown slicing error.';
+        setSliceStatus('Encoding');
 
-        // If disk space error, aggressively clean ALL temp files to recover space
-        if (message.includes('not enough space') || message.includes('os error 112') || message.includes('disk full')) {
-          console.warn('[Slicing] Disk space error detected — cleaning ALL temp artifacts.');
-          await cleanupAllPrintTempArtifacts().catch((cleanupError) => {
-            console.warn('[Slicing] Temp artifact cleanup after disk-space error failed:', cleanupError);
-          });
+        const runEndMs = performance.now();
+        completedTotalLayersFromResult = Math.max(completedTotalLayersFromResult, result.benchmark.totalLayers ?? 0);
+        if (rasterStartedMs != null) {
+          rasterAccumulatedMs += runEndMs - rasterStartedMs;
+        }
+
+        const elapsedMs = runEndMs - runStartMs;
+        const benchmarkTotalMs = result.benchmark.totalElapsedMs;
+        const benchmarkCoreMs = result.benchmark.coreSlicingMs;
+        setCurrentElapsedMs(benchmarkTotalMs);
+        setCurrentRasterMs(benchmarkCoreMs ?? rasterAccumulatedMs);
+        setLastBenchmark(result.benchmark);
+
+        const effectiveElapsedMs = benchmarkTotalMs || elapsedMs;
+        const effectiveCoreMs = benchmarkCoreMs ?? rasterAccumulatedMs;
+        const effectiveMeshPrepMs = result.benchmark.meshPrepMs ?? 0;
+        const effectivePostRasterMs = Math.max(
+          0,
+          effectiveElapsedMs - effectiveCoreMs - effectiveMeshPrepMs,
+        );
+
+        console.groupCollapsed('[SlicingPerf] Native slicing summary');
+        console.log({
+          backend: result.backend,
+          outputFormat: result.outputFormat,
+          totalElapsedMs: Number(effectiveElapsedMs.toFixed(2)),
+          meshPrepMs: Number(effectiveMeshPrepMs.toFixed(2)),
+          rasterizingMs: Number(effectiveCoreMs.toFixed(2)),
+          postRasterMs: Number(effectivePostRasterMs.toFixed(2)),
+          totalLayers: result.benchmark.totalLayers,
+          layersPerSecond: result.benchmark.layersPerSecond,
+          artifactBytes: result.artifact?.byteSize ?? null,
+        });
+        console.info(
+          '[SlicingPerf] Detailed worker stage timing (raster/pack/zip) is emitted by native Rust logs with the same prefix.',
+        );
+        console.groupEnd();
+
+        setLifetimeTelemetry((prev) => ({
+          runCount: prev.runCount + 1,
+          totalElapsedMs: prev.totalElapsedMs + effectiveElapsedMs,
+          totalRasterMs: prev.totalRasterMs + effectiveCoreMs,
+          lastElapsedMs: effectiveElapsedMs,
+          lastRasterMs: effectiveCoreMs,
+          lastBackend: result.backend,
+        }));
+
+        setCurrentPhase('Ready');
+        // i18n-ignore: sliceStatus is never rendered
+        setSliceStatus(`Generated ${result.outputFormat} via native Rust backend.`);
+        // A batch reaches "finished" once, at the end: one plate of several is not the run's end,
+        // and the modal would otherwise announce every plate but the last.
+        if (!batch) setSlicingModalStage('finished');
+        slicingSucceeded = true;
+        if (result.artifact) {
+          if (batch) {
+            const plateTotalLayers = Math.max(
+              1,
+              completedTotalLayersFromResult,
+              result.benchmark.totalLayers ?? 0,
+            );
+            batch.completed.push({
+              artifact: result.artifact,
+              ...(scope ? { plateId: scope.plateId } : {}),
+              ...(result.artifact.nativeTempPath ? { savedPath: result.artifact.nativeTempPath } : {}),
+              totalLayers: plateTotalLayers,
+            });
+            onSlicePlateSliced?.(result.artifact, {
+              ...(scope ? { plateId: scope.plateId } : {}),
+              ...(result.artifact.nativeTempPath ? { savedPath: result.artifact.nativeTempPath } : {}),
+              totalLayers: plateTotalLayers,
+            });
+          } else {
+            onSliceArtifactReady?.(result.artifact, scope ? { plateId: scope.plateId } : undefined);
+          }
+        }
+        if (result.benchmark) {
+          onBenchmarkComplete?.(result.benchmark);
+        }
+      });
+      if (!attempted2.ok) {
+        const error = attempted2.error;
+        if ((error as { name?: string } | null)?.name === 'AbortError') {
+          setCurrentPhase('Cancelled');
+          // i18n-ignore: sliceStatus is never rendered
+          setSliceStatus('Cancelled');
+          setSlicingModalStage('cancelled');
+        } else {
+          console.error('Slice ZIP export failed:', error);
+          const message = error instanceof Error ? error.message : 'Unknown slicing error.';
+
+          // If disk space error, aggressively clean ALL temp files to recover space
+          if (message.includes('not enough space') || message.includes('os error 112') || message.includes('disk full')) {
+            console.warn('[Slicing] Disk space error detected — cleaning ALL temp artifacts.');
+            await cleanupAllPrintTempArtifacts().catch((cleanupError) => {
+              console.warn('[Slicing] Temp artifact cleanup after disk-space error failed:', cleanupError);
+            });
+          }
         }
       }
-    } finally {
+    }, () => {
       if (slicingAbortControllerRef.current === abortController) {
         slicingAbortControllerRef.current = null;
       }
@@ -2279,9 +2404,9 @@ export function SlicingPanel({
         setCurrentPhase('Opening');
         // i18n-ignore: sliceStatus is never rendered
         setSliceStatus('Opening');
-        onSlicingFinished?.({ totalLayers: Math.max(completedTotalLayers, completedTotalLayersFromResult, 1) });
+        onSlicingFinished?.({ totalLayers: Math.max(completedTotalLayersFromResult, 1) });
       }
-    }
+    });
 
     return slicingSucceeded;
   };
@@ -2439,17 +2564,9 @@ export function SlicingPanel({
     };
   }, [isSlicingZip, shouldAutoSlice]);
 
-  const selectedLayerPreviewUrl = useMemo(() => {
-    if (previewSelectedLayer < 1) return null;
-    return layerPreviewUrls[previewSelectedLayer - 1] ?? null;
-  }, [layerPreviewUrls, previewSelectedLayer]);
-
   const handleCloseSlicingModal = useCallback(() => {
     setShowSlicingModal(false);
-    clearLayerPreviewUrls();
-    setPreviewTotalLayers(0);
-    setPreviewSelectedLayer(1);
-  }, [clearLayerPreviewUrls]);
+  }, []);
 
   if (models.length === 0) {
     return (
@@ -2807,8 +2924,9 @@ export function SlicingPanel({
 
           {/* Which plates the slice covers: one file for the bed being worked on, or a zip
               with one file per bed. Only worth offering when more than one bed holds
-              something — an empty bed is not a choice. */}
-          {!singlePlate && (
+              something — an empty bed is not a choice — and only for a format whose slices
+              are files a user can be handed. */}
+          {!singlePlate && canExportFile && (
             <div
               className="rounded-md border p-2"
               style={{ borderColor: 'var(--border-subtle)', background: 'var(--surface-1)' }}
@@ -2835,10 +2953,16 @@ export function SlicingPanel({
             const isDisabled = isSlicingZip || !activePrinterProfile || !materialProfileForSlicing || models.length === 0 || Boolean(filenamePreview.error);
             type IconType = React.FC<{ className?: string }>;
             const intentOptions: { key: SliceIntent; label: string; Icon: IconType; enabled: boolean; menuOnly?: boolean }[] = [
-              { key: 'file',    label: _(msg`Slice to File`),   Icon: Download as IconType, enabled: true },
+              // File-shaped actions exist only for a format that produces a file. The rest of
+              // the list is the format's network job and is unaffected.
+              ...(canExportFile
+                ? [{ key: 'file' as SliceIntent, label: _(msg`Slice to File`), Icon: Download as IconType, enabled: true }]
+                : []),
               { key: 'upload',  label: _(msg`Slice & Upload`),  Icon: Printer  as IconType, enabled: canUpload },
               { key: 'print',   label: _(msg`Slice & Print`),   Icon: Play     as IconType, enabled: canPrint },
-              { key: 'uvtools', label: _(msg`Send to UVTools`), Icon: ExternalLink as IconType, enabled: canUvTools },
+              ...(canUvTools
+                ? [{ key: 'uvtools' as SliceIntent, label: _(msg`Send to UVTools`), Icon: ExternalLink as IconType, enabled: true }]
+                : []),
               { key: 'preview', label: _(msg`Just Slice`),      Icon: Cpu      as IconType, enabled: true, menuOnly: true },
             ];
             const current = intentOptions.find((o) => o.key === effectiveSliceIntent) ?? intentOptions[0]!;
@@ -2943,7 +3067,7 @@ export function SlicingPanel({
             }}
             role="dialog"
             aria-modal="true"
-            aria-label={_(msg`Material anti-aliasing settings`)}
+            aria-label={_(msg`Material Anti-Aliasing Settings`)}
           >
             <div className="flex items-center justify-between border-b px-4 py-3" style={{ borderColor: 'var(--border-subtle)' }}>
               <div className="min-w-0">
@@ -2968,6 +3092,7 @@ export function SlicingPanel({
                 draft={materialAaEditorDraft}
                 printerDitherBitDepth={printerDitherBitDepth}
                 printerPanelBitDepth={printerPanelBitDepth}
+                isMultiTankPrinter={activePrinterProfile?.materialMode === 'multiTank'}
                 onChange={(next) => {
                   setMaterialAaEditorDraft((current) => {
                     if (!current) return current;
@@ -3015,7 +3140,7 @@ export function SlicingPanel({
             }}
             role="dialog"
             aria-modal="true"
-            aria-label={_(msg`Session anti-aliasing override`)}
+            aria-label={_(msg`Session Anti-Aliasing Override`)}
           >
             <div className="flex items-center justify-between border-b px-4 py-3" style={{ borderColor: 'var(--border-subtle)' }}>
               <div className="min-w-0">
@@ -3041,6 +3166,7 @@ export function SlicingPanel({
                 lockActivationToggles
                 printerDitherBitDepth={printerDitherBitDepth}
                 printerPanelBitDepth={printerPanelBitDepth}
+                isMultiTankPrinter={activePrinterProfile?.materialMode === 'multiTank'}
                 onChange={(next) => {
                   setEditingSessionAaOverrideDraft((current) => {
                     if (!current) return current;
@@ -3189,34 +3315,6 @@ export function SlicingPanel({
                 )}
               </div>
 
-              {slicingModalStage === 'finished' && previewTotalLayers > 0 && (
-                <div className="rounded-lg border p-2.5 space-y-1.5" style={{ borderColor: 'var(--border-subtle)', background: 'var(--surface-1)' }}>
-                  <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                    <Trans>Plate preview · Layer {previewSelectedLayer}/{previewTotalLayers}</Trans>
-                  </div>
-                  <input
-                    type="range"
-                    min={1}
-                    max={Math.max(1, previewTotalLayers)}
-                    step={1}
-                    value={Math.max(1, Math.min(previewTotalLayers || 1, previewSelectedLayer))}
-                    onChange={(event) => setPreviewSelectedLayer(Number(event.target.value))}
-                    className="w-full"
-                  />
-                  {selectedLayerPreviewUrl ? (
-                    <img
-                      src={selectedLayerPreviewUrl}
-                      alt={formatLayerPreviewAlt(_, previewSelectedLayer)}
-                      className="w-full h-36 rounded object-contain"
-                    />
-                  ) : (
-                    <div className="h-36 rounded border border-dashed flex items-center justify-center text-xs" style={{ color: 'var(--text-muted)', borderColor: 'var(--border-subtle)' }}>
-                      <Trans>Preview for this layer is not available.</Trans>
-                    </div>
-                  )}
-                </div>
-              )}
-
               <div className="h-2.5 rounded overflow-hidden" style={{ background: 'var(--surface-2)' }}>
                 <div
                   className="h-full"
@@ -3257,6 +3355,47 @@ export function SlicingPanel({
         </div>,
         document.body,
       )}
+
+      <StructuredDialogModal
+        open={showPrinterNotConnectedModal}
+        ariaLabel={_(msg`Printer not connected`)}
+        title={<Trans>Printer Not Connected</Trans>}
+        subtitle={activePrinterProfile?.name}
+        icon={<AlertTriangle className="h-4 w-4" />}
+        iconTone="warning"
+        zIndexClassName="z-[130]"
+        closeAriaLabel={_(msg`Close modal`)}
+        onClose={() => settlePrinterNotConnectedConfirmation(false)}
+        onBackdropClick={() => settlePrinterNotConnectedConfirmation(false)}
+        actions={(
+          <>
+            <Button
+              variant="tinted-accent"
+              className="!h-9 text-xs font-semibold"
+              onClick={() => {
+                settlePrinterNotConnectedConfirmation(false);
+                openProfileSettingsModal('printer', { openNetworkSettings: true });
+              }}
+            >
+              <Trans>Open Settings...</Trans>
+            </Button>
+            <Button
+              variant="tinted-warning"
+              className="!h-9 text-xs font-semibold"
+              onClick={() => settlePrinterNotConnectedConfirmation(true)}
+            >
+              <Trans>Just Slice</Trans>
+            </Button>
+          </>
+        )}
+      >
+        <p className="text-sm leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+          <Trans>This printer works over the network only. Connect it to upload or print.</Trans>
+        </p>
+        <p className="text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+          <Trans>Just Slice runs a preview on this computer and does not send anything to the printer.</Trans>
+        </p>
+      </StructuredDialogModal>
 
       <StructuredDialogModal
         open={showOutOfBoundsWarningModal}

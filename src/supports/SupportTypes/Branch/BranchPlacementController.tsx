@@ -18,14 +18,17 @@ import { useEffect, useCallback, useMemo, useRef, useSyncExternalStore } from 'r
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useHotkeyConfig } from '@/hotkeys/HotkeyContext';
+import { useActionActive } from '@/hotkeys/hotkeyStore';
 import { matchesConfiguredHotkeyUp } from '@/hotkeys/hotkeyConfig';
-import { addSupportEntity, subscribe, getSnapshot, addKnot, addSupportEntityWithHistory } from '../../state';
-import { buildContactBridge, parsePrefixedSegmentId, selectTypeForPlacement } from '../../supportTypeRegistry';
+import { asOneSupportEdit, subscribe, getSnapshot, addKnot, addSupportEntityWithHistory } from '../../state';
+import { buildContactBridge, cascadeExtras, parsePrefixedSegmentId, selectTypeForPlacement } from '../../supportTypeRegistry';
 import type { SupportTypeId } from '../../supportTypeRegistry';
+<<<<<<< HEAD
 import { pushSupportHistory } from '@/supports/history/supportHistory';
 import { commitManualSupportPlacement } from '../../autoBracing/liveBracing';
+=======
+>>>>>>> 968a73d9
 import { getClipBounds } from '@/components/scene/SceneCanvas/clipBoundsStore';
-import { addAction } from '../../history/actionTypes';
 import { SnapTarget } from '../../interaction/SnappingManager';
 import { Vec3, Knot, type LimitationCode, type Segment } from '../../types';
 import { getSettings } from '../../Settings/state';
@@ -33,6 +36,7 @@ import { JOINT_DIAMETER_OFFSET_MM } from '../../constants';
 import { buildBranchData } from './branchBuilder';
 import { branchPlacementStore, useBranchPlacementState } from './branchPlacementState';
 import { calculateSmoothedNormal, findClosestMeshToPoint } from '../../PlacementLogic/PlacementUtils';
+import { modelCavityGeometryOf } from '../../autoSupport/meshStore';
 import { supportDataForEntity, type SupportData } from '../../rendering/SupportBuilder';
 import { v4 as uuidv4 } from 'uuid';
 import { isContactDiskHudInteractionActive, shouldSuppressContactDiskHudPlacementCommit } from '../../SupportPrimitives/ContactDisk/contactDiskHudInteraction';
@@ -131,6 +135,7 @@ export function BranchPlacementController() {
     const supportState = useSyncExternalStore(subscribe, getSnapshot);
     const immediateModelHoverId = useImmediateModelHoverId();
     const { getHotkey } = useHotkeyConfig();
+    const forcePlaceActive = useActionActive('SUPPORTS', 'FORCE_PLACE_SUPPORT');
     const branchFamilyBinding = getHotkey('SUPPORTS', 'BRANCH_PLACEMENT');
     const rawHoveringSupportTarget = isSupportTargetHoverCategory(supportState.hoveredCategory);
     const isHoveringSupportTarget = rawHoveringSupportTarget && immediateModelHoverId === null;
@@ -560,7 +565,7 @@ export function BranchPlacementController() {
                         meshHit = intersects[0];
 
                         if (placementSurface === 'interior') {
-                            const cavityGeometry = meshHit.object.userData?.cavityGeometry as THREE.BufferGeometry | undefined;
+                            const cavityGeometry = modelCavityGeometryOf(meshHit.object);
                             const hitModelId = meshHit.object.userData?.modelId as string | undefined;
                             if (cavityGeometry && hitModelId) {
                                 const interiorHit = findInteriorCavityHitForBranch(
@@ -642,7 +647,7 @@ export function BranchPlacementController() {
                                      ...supportDataForEntity(kind, entity),
                                      id: 'preview-meshlink',
                                      startPos: entity.segments[0]?.bottomJoint?.pos ?? tipPosition,
-                                     error: built.error as LimitationCode | undefined,
+                                     error: forcePlaceActive ? undefined : built.error as LimitationCode | undefined,
                                  });
                              }
                         }
@@ -733,7 +738,7 @@ export function BranchPlacementController() {
                     mesh: resolveTipMesh(),
                     manual: true,
                 });
-                if (!built || built.error) return;
+                if (!built || (built.error && !forcePlaceActive)) return;
                 addSupportEntityWithHistory(
                     kind,
                     markPlacementSurface(kind, built.entity, placementSurface),
@@ -774,6 +779,7 @@ export function BranchPlacementController() {
             console.log('[BranchPlacement] Creating branch via snap click', branch);
             const markedBranch = markPlacementSurface('branch', branch, placementSurface);
 
+<<<<<<< HEAD
             commitManualSupportPlacement('branch', new Set([markedBranch.id]), () => {
                 addKnot(parentKnot);
                 addSupportEntity(markedBranch);
@@ -784,6 +790,15 @@ export function BranchPlacementController() {
                     knot: parentKnot,
                 },
             }));
+=======
+            // One write, and one payload the registry shapes: a hand-written
+            // `knot` missed the `knots` field a branch's cascade declares, so a
+            // redone branch came back without the knot it hangs from.
+            asOneSupportEdit(() => {
+                addKnot(parentKnot);
+                addSupportEntityWithHistory('branch', markedBranch, cascadeExtras('branch', 'knots', [parentKnot]));
+            });
+>>>>>>> 968a73d9
 
             // finalize() resets to idle + sets justFinalized to block stale useFrame
             // from re-setting previewData before React re-renders
@@ -794,7 +809,7 @@ export function BranchPlacementController() {
 
         window.addEventListener('click', handleClick, true);
         return () => window.removeEventListener('click', handleClick, true);
-    }, [isActive, stage, tipPosition, tipNormal, modelId, placementSurface, resetSnapping, resolveTipMesh, gl]);
+    }, [isActive, stage, tipPosition, tipNormal, modelId, placementSurface, resetSnapping, resolveTipMesh, gl, forcePlaceActive]);
 
     // Reset snapping when deactivated
     useEffect(() => {

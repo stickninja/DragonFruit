@@ -1,5 +1,11 @@
 import React from 'react';
+import { useLingui } from '@lingui/react';
 import * as THREE from 'three';
+import {
+  holePunchDesktopOnlyMessage,
+  holePunchFailedMessage,
+  holePunchSourceMissingMessage,
+} from '@/features/hollowing/hollowingMessages';
 import type { ThreeEvent } from '@react-three/fiber';
 import type { useSceneCollectionManager } from '@/features/scene/useSceneCollectionManager';
 import type { useTransformManager } from '@/features/transform/useTransformManager';
@@ -27,8 +33,9 @@ import {
 } from '@/features/hole-punching/holePunchPersistence';
 import { buildGeometryVersionKey, disposeHollowPreviewCacheEntry } from '@/features/hollowing/hollowingPreviewCache';
 import type { HollowPreviewCacheEntry, HollowingSourceEntry } from '@/features/hollowing/hollowingPreviewTypes';
-import { punchFromCapturedSource, stagePunchSource, type PunchOptions } from '@/utils/meshPunching';
+import { openPunchSource, punchStoredSource, type PunchOptions } from '@/utils/meshPunching';
 import { registerDeleteHandler } from '@/features/delete/deleteRegistry';
+import { attemptAsync, withCleanupAsync } from '@/utils/compilerControlFlow';
 import {
   ADD_HOLE_LABEL,
   DELETE_HOLE_LABEL,
@@ -125,6 +132,11 @@ export function useHolePunchManager({
   clearFinalizing,
   nextPaint,
 }: UseHolePunchManagerOptions) {
+  const { _ } = useLingui();
+  // Members, not the manager objects: both are new objects on every render, so a
+  // dependency list can only name what a callback actually reads.
+  const { activeModel: sceneActiveModel, getModelMeshModifiers, mode: sceneMode, models: sceneModels, replaceModelGeometry } = scene;
+  const { transformMode } = transformMgr;
   const [holePunchState, setHolePunchState] = React.useState<HolePunchPanelState>({
     radiusMm: 2.0,
     radiusYMm: undefined,
@@ -169,10 +181,10 @@ export function useHolePunchManager({
   );
 
   const canUseAutoHolePunchDepth = React.useMemo(() => {
-    const modifier = scene.activeModel?.meshModifiers?.hollowing;
+    const modifier = sceneActiveModel?.meshModifiers?.hollowing;
     const hollowingAppliedForActiveModel = Boolean(modifier?.enabled && modifier?.bakedIntoGeometry);
-    return Boolean(scene.activeModel && (hollowingDraftEnabled || hollowingAppliedForActiveModel));
-  }, [hollowingDraftEnabled, scene.activeModel]);
+    return Boolean(sceneActiveModel && (hollowingDraftEnabled || hollowingAppliedForActiveModel));
+  }, [hollowingDraftEnabled, sceneActiveModel]);
 
   const syncHolePunchPanelFromSelection = React.useCallback((
     nextSelectedIds: string[],
@@ -196,10 +208,10 @@ export function useHolePunchManager({
   }, [canUseAutoHolePunchDepth]);
 
   const activeHolePunchPlacements = React.useMemo(() => {
-    const activeModelId = scene.activeModel?.id;
+    const activeModelId = sceneActiveModel?.id;
     if (!activeModelId) return [] as HolePunchPlacementState[];
     return holePunchPlacements.filter((placement) => placement.modelId === activeModelId);
-  }, [holePunchPlacements, scene.activeModel?.id]);
+  }, [holePunchPlacements, sceneActiveModel?.id]);
 
   const previousRecommendedHolePunchDepthRef = React.useRef<number>(recommendedHolePunchDepthMm);
 
@@ -227,33 +239,33 @@ export function useHolePunchManager({
   ]);
 
   const appliedHolePunchPlacementsSignature = React.useMemo(() => {
-    const activeModel = scene.activeModel;
+    const activeModel = sceneActiveModel;
     if (!activeModel) return '[]';
     const appliedPlacements = activeModel.meshModifiers?.holePunchAppliedPlacements
       ?? (activeModel.meshModifiers?.holePunchesBakedIntoGeometry
         ? (activeModel.meshModifiers?.holePunches ?? [])
         : []);
     return serializeHolePunchPlacements(appliedPlacements);
-  }, [scene.activeModel]);
+  }, [sceneActiveModel]);
 
   const draftHolePunchPlacementsSignature = React.useMemo(() => {
-    const activeModel = scene.activeModel;
+    const activeModel = sceneActiveModel;
     if (!activeModel) return '[]';
     const persistedDraft = toPersistedHolePunchPlacements(activeModel, activeHolePunchPlacements);
     return serializeHolePunchPlacements(persistedDraft);
-  }, [activeHolePunchPlacements, scene.activeModel]);
+  }, [activeHolePunchPlacements, sceneActiveModel]);
 
   const isHolePunchApplied = React.useMemo(() => {
-    const activeModel = scene.activeModel;
+    const activeModel = sceneActiveModel;
     if (!activeModel) return false;
     return Boolean(
       (activeModel.meshModifiers?.holePunches?.length ?? 0) > 0
       && activeModel.meshModifiers?.holePunchesBakedIntoGeometry,
     );
-  }, [scene.activeModel]);
+  }, [sceneActiveModel]);
 
   const holePunchNeedsBake = React.useMemo(() => {
-    const activeModel = scene.activeModel;
+    const activeModel = sceneActiveModel;
     if (!activeModel) return false;
     const placements = activeModel.meshModifiers?.holePunches ?? [];
     const hasSourceSnapshot = Boolean(
@@ -264,12 +276,12 @@ export function useHolePunchManager({
 
     if (activeModel.meshModifiers?.holePunchesBakedIntoGeometry) return false;
     return placements.length > 0 || hasSourceSnapshot;
-  }, [scene.activeModel]);
+  }, [sceneActiveModel]);
 
   const isHolePunchDirty = draftHolePunchPlacementsSignature !== appliedHolePunchPlacementsSignature;
 
   const appliedHolePunchPlacementIds = React.useMemo(() => {
-    const activeModel = scene.activeModel;
+    const activeModel = sceneActiveModel;
     if (!activeModel) {
       return new Set<string>();
     }
@@ -305,10 +317,10 @@ export function useHolePunchManager({
     }
 
     return appliedIds;
-  }, [activeHolePunchPlacements, scene.activeModel]);
+  }, [activeHolePunchPlacements, sceneActiveModel]);
 
   const canResetHolePunch = React.useMemo(() => {
-    const activeModel = scene.activeModel;
+    const activeModel = sceneActiveModel;
     if (!activeModel) return false;
     return activeHolePunchPlacements.length > 0
       || (activeModel.meshModifiers?.holePunchAppliedPlacements?.length ?? 0) > 0
@@ -316,10 +328,10 @@ export function useHolePunchManager({
         activeModel.meshModifiers?.holePunchesBakedIntoGeometry
         && (activeModel.meshModifiers?.holePunches?.length ?? 0) > 0,
       );
-  }, [activeHolePunchPlacements.length, scene.activeModel]);
+  }, [activeHolePunchPlacements.length, sceneActiveModel]);
 
   const persistHolePunchPlacementsForModel = React.useCallback((
-    activeModel: NonNullable<typeof scene.activeModel>,
+    activeModel: NonNullable<typeof sceneActiveModel>,
     placements: HolePunchPlacementState[],
     history?: ModelMeshModifiersHistoryOptions,
   ) => {
@@ -341,7 +353,7 @@ export function useHolePunchManager({
   }, [persistActiveModelModifiers]);
 
   const computeAutoHolePunchDepthMmForGeometry = React.useCallback((
-    model: (typeof scene.models)[number],
+    model: (typeof sceneModels)[number],
     targetGeometry: THREE.BufferGeometry,
     worldPoint: THREE.Vector3,
     worldNormal: THREE.Vector3,
@@ -399,7 +411,7 @@ export function useHolePunchManager({
     worldPoint: THREE.Vector3,
     worldNormal: THREE.Vector3,
   ) => {
-    const activeModel = scene.models.find((model) => model.id === modelId) ?? null;
+    const activeModel = sceneModels.find((model) => model.id === modelId) ?? null;
     if (!activeModel) {
       return getDefaultHolePunchDepthMm(hollowingState.shellThicknessMm);
     }
@@ -411,8 +423,8 @@ export function useHolePunchManager({
     ) ? hollowPreview.geometry : null;
 
     const shouldUseActiveGeometry = Boolean(
-      scene.getModelMeshModifiers(modelId)?.hollowing?.enabled
-      && scene.getModelMeshModifiers(modelId)?.hollowing?.bakedIntoGeometry,
+      getModelMeshModifiers(modelId)?.hollowing?.enabled
+      && getModelMeshModifiers(modelId)?.hollowing?.bakedIntoGeometry,
     );
 
     const targetGeometry = previewGeometry ?? (shouldUseActiveGeometry ? activeModel.geometry.geometry : null);
@@ -421,7 +433,7 @@ export function useHolePunchManager({
     }
 
     return computeAutoHolePunchDepthMmForGeometry(activeModel, targetGeometry, worldPoint, worldNormal);
-  }, [computeAutoHolePunchDepthMmForGeometry, hollowPreview, hollowingDraftEnabled, hollowingState.shellThicknessMm, scene.models]);
+  }, [computeAutoHolePunchDepthMmForGeometry, hollowPreview, hollowingDraftEnabled, hollowingState.shellThicknessMm, sceneModels, getModelMeshModifiers]);
 
   const buildHolePunchPlacementForHit = React.useCallback((
     base: Pick<HolePunchPlacementState, 'id' | 'modelId' | 'radiusMm' | 'radiusYMm' | 'depthMm' | 'depthMode'>,
@@ -462,7 +474,7 @@ export function useHolePunchManager({
   }, [buildHolePunchPlacementForHit, canUseAutoHolePunchDepth, holePunchState.depthMm, holePunchState.depthMode, holePunchState.radiusMm, holePunchState.radiusYMm]);
 
   const handleHolePunchClick = React.useCallback((hit: THREE.Intersection) => {
-    const activeModel = scene.activeModel;
+    const activeModel = sceneActiveModel;
     if (!activeModel) return;
 
     const hitModelId = (hit.object.userData?.modelId as string | undefined) ?? activeModel.id;
@@ -527,12 +539,19 @@ export function useHolePunchManager({
     hollowingState,
     isShellOpenFaceSelected,
     persistHolePunchPlacementsForModel,
-    scene.activeModel,
+    sceneActiveModel,
     selectedHolePunchPlacementIds.length,
+    persistActiveModelModifiers,
+    setHolePunchHoverPlacement,
+    setHollowingDraftEnabled,
+    setHollowingState,
+    setHoveredHolePunchPlacementId,
+    setIsShellOpenFaceSelected,
+    setSelectedHolePunchPlacementIds,
   ]);
 
   const handleHolePunchHover = React.useCallback((hit: THREE.Intersection | null) => {
-    const activeModel = scene.activeModel;
+    const activeModel = sceneActiveModel;
     if (
       holePunchDragStateRef.current
       || selectedHolePunchPlacementIds.length > 0
@@ -552,7 +571,7 @@ export function useHolePunchManager({
 
     const placement = buildHolePunchPlacementFromHit(hit, activeModel.id);
     setHolePunchHoverPlacement(placement);
-  }, [buildHolePunchPlacementFromHit, hollowingState.mode, isShellOpenFaceSelected, scene.activeModel, selectedHolePunchPlacementIds.length]);
+  }, [buildHolePunchPlacementFromHit, hollowingState.mode, isShellOpenFaceSelected, sceneActiveModel, selectedHolePunchPlacementIds.length, setHolePunchHoverPlacement]);
 
   const handleSelectHolePunchPlacement = React.useCallback((
     placementId: string,
@@ -580,7 +599,7 @@ export function useHolePunchManager({
       syncHolePunchPanelFromSelection(nextIds, holePunchPlacements, placementId);
       return nextIds;
     });
-  }, [holePunchPlacements, syncHolePunchPanelFromSelection]);
+  }, [holePunchPlacements, syncHolePunchPanelFromSelection, setSelectedHolePunchPlacementIds]);
 
   const handleHolePunchPlacementDragStart = React.useCallback((
     placementId: string,
@@ -605,7 +624,7 @@ export function useHolePunchManager({
     handleSelectHolePunchPlacement(placementId, 'single');
     const pointerTarget = event.target as Element | null;
     pointerTarget?.setPointerCapture?.(event.pointerId);
-  }, [handleSelectHolePunchPlacement]);
+  }, [handleSelectHolePunchPlacement, setHolePunchHoverPlacement, setHoveredHolePunchPlacementId]);
 
   const handleHolePunchPlacementDragMove = React.useCallback((
     placementId: string,
@@ -629,7 +648,7 @@ export function useHolePunchManager({
     ));
     setHoveredHolePunchPlacementId(placementId);
     setHolePunchHoverPlacement(null);
-  }, [buildHolePunchPlacementForHit]);
+  }, [buildHolePunchPlacementForHit, setHolePunchHoverPlacement, setHoveredHolePunchPlacementId, setSelectedHolePunchPlacementIds]);
 
   const handleHolePunchPlacementDragEnd = React.useCallback((
     placementId: string,
@@ -645,11 +664,11 @@ export function useHolePunchManager({
     if (!drag.moved) return;
 
     suppressHolePunchClickPlacementIdRef.current = placementId;
-    const activeModel = scene.activeModel;
+    const activeModel = sceneActiveModel;
     if (activeModel) {
       persistHolePunchPlacementsForModel(activeModel, holePunchPlacementsRef.current, { historyDescription: MOVE_HOLE_LABEL });
     }
-  }, [persistHolePunchPlacementsForModel, scene.activeModel]);
+  }, [persistHolePunchPlacementsForModel, sceneActiveModel]);
 
   /**
    * Gizmo-based placement move — applies the delta directly without snapping
@@ -678,7 +697,7 @@ export function useHolePunchManager({
     // localPoint accurate for Rust serialization even when the model is
     // rotated.
     let inverseModelMatrix: THREE.Matrix4;
-    const activeModel = scene.activeModel;
+    const activeModel = sceneActiveModel;
     if (activeModel && placement.modelId === activeModel.id) {
       const meshMatrix = new THREE.Matrix4()
         .compose(
@@ -704,7 +723,7 @@ export function useHolePunchManager({
       accumulatedDelta: new THREE.Vector3(),
       inverseModelMatrix,
     };
-  }, [scene.activeModel]);
+  }, [sceneActiveModel]);
 
   const handleHolePunchGizmoMove = React.useCallback((
     placementId: string,
@@ -739,11 +758,11 @@ export function useHolePunchManager({
 
     suppressHolePunchGizmoReleaseClickUntilRef.current = Date.now() + 250;
     holePunchGizmoDragRef.current = null;
-    const activeModel = scene.activeModel;
+    const activeModel = sceneActiveModel;
     if (activeModel) {
       persistHolePunchPlacementsForModel(activeModel, holePunchPlacementsRef.current, { historyDescription: MOVE_HOLE_LABEL });
     }
-  }, [persistHolePunchPlacementsForModel, scene.activeModel]);
+  }, [persistHolePunchPlacementsForModel, sceneActiveModel]);
 
   /**
    * Gizmo-based placement rotation — updates the cylinder normal without
@@ -765,7 +784,7 @@ export function useHolePunchManager({
     // Convert the world-space normal to local space using the inverse
     // normal matrix, so the persisted direction stays accurate for Rust.
     let localNormal = newNormal.clone();
-    const activeModel = scene.activeModel;
+    const activeModel = sceneActiveModel;
     if (activeModel) {
       const meshMatrix = new THREE.Matrix4()
         .compose(
@@ -796,21 +815,21 @@ export function useHolePunchManager({
       holePunchPlacementsRef.current = nextPlacements;
       return nextPlacements;
     });
-  }, [scene.activeModel]);
+  }, [sceneActiveModel]);
 
   const handleHolePunchGizmoRotateEnd = React.useCallback((placementId: string) => {
     if (!holePunchGizmoRotateRef.current || holePunchGizmoRotateRef.current.placementId !== placementId) return;
 
     suppressHolePunchGizmoReleaseClickUntilRef.current = Date.now() + 250;
     holePunchGizmoRotateRef.current = null;
-    const activeModel = scene.activeModel;
+    const activeModel = sceneActiveModel;
     if (activeModel) {
       persistHolePunchPlacementsForModel(activeModel, holePunchPlacementsRef.current, { historyDescription: ROTATE_HOLE_LABEL });
     }
-  }, [persistHolePunchPlacementsForModel, scene.activeModel]);
+  }, [persistHolePunchPlacementsForModel, sceneActiveModel]);
 
   const handleDeleteSelectedHolePunchPlacement = React.useCallback(() => {
-    const activeModel = scene.activeModel;
+    const activeModel = sceneActiveModel;
     if (!activeModel || selectedHolePunchPlacementIds.length === 0) return;
 
     const selectedIds = new Set(selectedHolePunchPlacementIds);
@@ -846,7 +865,7 @@ export function useHolePunchManager({
       let replaced = false;
       if (restored) {
         const restoredGeometry = restored.clone();
-        replaced = scene.replaceModelGeometry(activeModel.id, restoredGeometry, REMOVE_HOLE_PUNCHING_LABEL, {
+        replaced = replaceModelGeometry(activeModel.id, restoredGeometry, REMOVE_HOLE_PUNCHING_LABEL, {
           meshModifiersAfter: clearedModifiers,
         });
         if (!replaced) {
@@ -869,15 +888,15 @@ export function useHolePunchManager({
     } else {
       persistHolePunchPlacementsForModel(activeModel, nextPlacements, { historyDescription: DELETE_HOLE_LABEL });
     }
-  }, [holePunchPlacements, persistActiveModelModifiers, persistHolePunchPlacementsForModel, scene, selectedHolePunchPlacementIds]);
+  }, [holePunchPlacements, persistActiveModelModifiers, persistHolePunchPlacementsForModel, selectedHolePunchPlacementIds, hollowPreviewResultCacheRef, hollowingSourceByModelIdRef, replaceModelGeometry, sceneActiveModel, setHolePunchHoverPlacement, setHoveredHolePunchPlacementId, setSelectedHolePunchPlacementIds]);
 
   React.useEffect(() => {
     const unregister = registerDeleteHandler(
       () => (
-        (scene.mode === 'prepare' || scene.mode === 'support')
-        && transformMgr.transformMode === 'hollowing'
+        (sceneMode === 'prepare' || sceneMode === 'support')
+        && transformMode === 'hollowing'
         && selectedHolePunchPlacementIds.length > 0
-        && selectedHolePunchPlacements.some((placement) => placement.modelId === scene.activeModel?.id)
+        && selectedHolePunchPlacements.some((placement) => placement.modelId === sceneActiveModel?.id)
       ),
       handleDeleteSelectedHolePunchPlacement,
       50,
@@ -888,11 +907,11 @@ export function useHolePunchManager({
     };
   }, [
     handleDeleteSelectedHolePunchPlacement,
-    scene.activeModel?.id,
-    scene.mode,
+    sceneActiveModel?.id,
+    sceneMode,
     selectedHolePunchPlacementIds.length,
     selectedHolePunchPlacements,
-    transformMgr.transformMode,
+    transformMode,
   ]);
 
   const handleHolePunchStateChange = React.useCallback((next: HolePunchPanelState) => {
@@ -917,7 +936,7 @@ export function useHolePunchManager({
     holePunchPlacementsRef.current = nextPlacements;
     setHolePunchPlacements(nextPlacements);
 
-    const activeModel = scene.activeModel;
+    const activeModel = sceneActiveModel;
     if (activeModel) {
       persistHolePunchPlacementsForModel(activeModel, nextPlacements, { historyDescription: EDIT_HOLE_LABEL, merge: true });
     }
@@ -925,13 +944,13 @@ export function useHolePunchManager({
     canUseAutoHolePunchDepth,
     computeAutoHolePunchDepthMm,
     persistHolePunchPlacementsForModel,
-    scene.activeModel,
+    sceneActiveModel,
     selectedHolePunchPlacementIdSet,
     selectedHolePunchPlacementIds.length,
   ]);
 
   const handleResetHolePunch = React.useCallback(() => {
-    const activeModel = scene.activeModel;
+    const activeModel = sceneActiveModel;
     const activeModelId = activeModel?.id ?? null;
     if (!activeModelId || !activeModel) return;
 
@@ -952,7 +971,7 @@ export function useHolePunchManager({
     let replaced = false;
     if (restored) {
       const restoredGeometry = restored.clone();
-      replaced = scene.replaceModelGeometry(activeModel.id, restoredGeometry, RESET_HOLE_PUNCHING_LABEL, {
+      replaced = replaceModelGeometry(activeModel.id, restoredGeometry, RESET_HOLE_PUNCHING_LABEL, {
         meshModifiersAfter: resetModifiers,
       });
       if (!replaced) {
@@ -975,11 +994,11 @@ export function useHolePunchManager({
     setSelectedHolePunchPlacementIds([]);
     setHoveredHolePunchPlacementId(null);
     setHolePunchHoverPlacement(null);
-  }, [defaultHolePunchState, persistActiveModelModifiers, scene]);
+  }, [defaultHolePunchState, persistActiveModelModifiers, hollowingSourceByModelIdRef, replaceModelGeometry, sceneActiveModel, setHolePunchHoverPlacement, setHoveredHolePunchPlacementId, setSelectedHolePunchPlacementIds]);
 
   const requestResetHolePunch = React.useCallback(() => {
     if (!canResetHolePunch || isApplyingHolePunch) return;
-    const activeModel = scene.activeModel;
+    const activeModel = sceneActiveModel;
     const hasAppliedOrBakedPunches = (activeModel?.meshModifiers?.holePunchAppliedPlacements?.length ?? 0) > 0
       || Boolean(
         activeModel?.meshModifiers?.holePunchesBakedIntoGeometry
@@ -991,11 +1010,11 @@ export function useHolePunchManager({
       return;
     }
     setPendingModifierResetAction('hole_punch');
-  }, [canResetHolePunch, handleResetHolePunch, isApplyingHolePunch, scene.activeModel]);
+  }, [canResetHolePunch, handleResetHolePunch, isApplyingHolePunch, sceneActiveModel, setPendingModifierResetAction]);
 
   const handleApplyHolePunch = React.useCallback(() => {
     void (async () => {
-      const activeModel = scene.activeModel;
+      const activeModel = sceneActiveModel;
       if (!activeModel) return;
 
       const placements = activeHolePunchPlacements;
@@ -1060,7 +1079,7 @@ export function useHolePunchManager({
         let replaced = false;
         if (restored) {
           const restoredGeometry = restored.clone();
-          replaced = scene.replaceModelGeometry(activeModel.id, restoredGeometry, REMOVE_HOLE_PUNCHING_LABEL, {
+          replaced = replaceModelGeometry(activeModel.id, restoredGeometry, REMOVE_HOLE_PUNCHING_LABEL, {
             meshModifiersAfter: removedModifiers,
           });
           if (!replaced) {
@@ -1080,217 +1099,220 @@ export function useHolePunchManager({
 
       setIsApplyingHolePunch(true);
       await sleep(0);
-      try {
-        let sourceGeometry: THREE.BufferGeometry;
-        let ownsSourceGeometry = false;
-        let sourceSnapshot: {
-          sourcePositionsBase64: string;
-          sourcePositionCount: number;
-        };
-
-        if (useAppendOnlyFastPath) {
-          sourceGeometry = activeModel.geometry.geometry.clone();
-          ownsSourceGeometry = true;
-          sourceSnapshot = {
-            sourcePositionsBase64: activeModel.meshModifiers?.holePunchSourcePositionsBase64 ?? '',
-            sourcePositionCount: activeModel.meshModifiers?.holePunchSourcePositionCount ?? 0,
+      return withCleanupAsync(async () => {
+        const outcome = await attemptAsync(async () => {
+          let sourceGeometry: THREE.BufferGeometry;
+          let ownsSourceGeometry = false;
+          let sourceSnapshot: {
+            sourcePositionsBase64: string;
+            sourcePositionCount: number;
           };
-        } else if (hasStoredPunchSource) {
-          const restoredFromSnapshot = geometryFromSnapshot({
-            sourcePositionsBase64: activeModel.meshModifiers?.holePunchSourcePositionsBase64,
-            sourcePositionCount: activeModel.meshModifiers?.holePunchSourcePositionCount,
-          });
 
-          if (!restoredFromSnapshot) {
-            showOperationError('Hole punch source snapshot is missing or invalid. Re-apply cannot continue.');
+          if (useAppendOnlyFastPath) {
+            sourceGeometry = activeModel.geometry.geometry.clone();
+            ownsSourceGeometry = true;
+            sourceSnapshot = {
+              sourcePositionsBase64: activeModel.meshModifiers?.holePunchSourcePositionsBase64 ?? '',
+              sourcePositionCount: activeModel.meshModifiers?.holePunchSourcePositionCount ?? 0,
+            };
+          } else if (hasStoredPunchSource) {
+            const restoredFromSnapshot = geometryFromSnapshot({
+              sourcePositionsBase64: activeModel.meshModifiers?.holePunchSourcePositionsBase64,
+              sourcePositionCount: activeModel.meshModifiers?.holePunchSourcePositionCount,
+            });
+
+            if (!restoredFromSnapshot) {
+              showOperationError(holePunchSourceMissingMessage(_));
+              return;
+            }
+
+            sourceGeometry = restoredFromSnapshot;
+            ownsSourceGeometry = true;
+            sourceSnapshot = snapshotGeometryPositions(sourceGeometry);
+          } else {
+            sourceGeometry = activeModel.geometry.geometry.clone();
+            ownsSourceGeometry = true;
+            sourceSnapshot = snapshotGeometryPositions(sourceGeometry);
+          }
+
+          const sourceBbox = sourceGeometry.boundingBox
+            ?? new THREE.Box3().setFromBufferAttribute(sourceGeometry.getAttribute('position') as THREE.BufferAttribute);
+          const sourceSize = sourceBbox.getSize(new THREE.Vector3());
+          const toMm = (norm: number, min: number, span: number) => min + (norm * (span <= 1e-9 ? 0 : span));
+          const toNorm = (value: number, min: number, span: number) => (span <= 1e-9 ? 0.5 : (value - min) / span);
+
+          const punchOptions: PunchOptions = {
+            punches: punchesToApply.map((placement) => {
+              const axis = new THREE.Vector3(
+                placement.direction[0],
+                placement.direction[1],
+                placement.direction[2],
+              );
+              if (axis.lengthSq() <= 1e-12) {
+                axis.set(0, 0, -1);
+              } else {
+                axis.normalize();
+              }
+
+              const axisScaleFactor = getDirectionScaleFactor(axis, activeModel.transform.scale);
+              const radialScaleFactor = getRadialScaleFactor(axis, activeModel.transform.scale);
+              const localOutsideProtrusionMm = worldMmToLocalMm(
+                HOLE_PUNCH_OUTSIDE_PROTRUSION_MM,
+                axisScaleFactor,
+              );
+              const localDepthMm = worldMmToLocalMm(placement.depthMm, axisScaleFactor);
+              const localRadiusMm = worldMmToLocalMm(placement.radiusMm, radialScaleFactor);
+              const localRadiusYMm = placement.radiusYMm != null
+                ? worldMmToLocalMm(placement.radiusYMm, radialScaleFactor)
+                : undefined;
+
+              const surfaceCenterMm = new THREE.Vector3(
+                toMm(placement.centerNorm[0], sourceBbox.min.x, sourceSize.x),
+                toMm(placement.centerNorm[1], sourceBbox.min.y, sourceSize.y),
+                toMm(placement.centerNorm[2], sourceBbox.min.z, sourceSize.z),
+              );
+
+              // Punch kernel expects cylinder start at centerNorm and extends along
+              // direction for lengthMm. Shift start slightly opposite axis so cut
+              // spans outside protrusion + requested depth inside.
+              const shiftedStartMm = surfaceCenterMm.clone().add(
+                axis.clone().multiplyScalar(-localOutsideProtrusionMm),
+              );
+
+              const shiftedStartNorm: [number, number, number] = [
+                toNorm(shiftedStartMm.x, sourceBbox.min.x, sourceSize.x),
+                toNorm(shiftedStartMm.y, sourceBbox.min.y, sourceSize.y),
+                toNorm(shiftedStartMm.z, sourceBbox.min.z, sourceSize.z),
+              ];
+
+              // No longer clamp centerNorm to [0,1] — the Rust backend now
+              // accepts out-of-bounds values so holes pulled outside the model
+              // bbox via the gizmo stay exactly where the user positioned them.
+              // The outside-protrusion shift may push the start past the bbox
+              // boundary; compute the effective extra length from the actual
+              // (unclamped) offset between surface center and shifted start.
+              const shiftedStartMmActual = new THREE.Vector3(
+                toMm(shiftedStartNorm[0], sourceBbox.min.x, sourceSize.x),
+                toMm(shiftedStartNorm[1], sourceBbox.min.y, sourceSize.y),
+                toMm(shiftedStartNorm[2], sourceBbox.min.z, sourceSize.z),
+              );
+
+              const effectiveOutsideMm = Math.max(
+                0,
+                surfaceCenterMm.clone().sub(shiftedStartMmActual).dot(axis),
+              );
+
+              return {
+                centerNorm: shiftedStartNorm,
+                radiusMm: localRadiusMm,
+                radiusYMm: localRadiusYMm,
+                direction: [axis.x, axis.y, axis.z] as [number, number, number],
+                lengthMm: localDepthMm + effectiveOutsideMm,
+              };
+            }),
+          };
+
+          const punchSourceKey = useAppendOnlyFastPath
+            ? `${activeModel.id}::append:${buildGeometryVersionKey(activeModel.geometry.geometry)}::${appendOnlyNewPlacements.length}`
+            : hasStoredPunchSource
+            ? `${activeModel.id}::hole-source:${activeModel.meshModifiers?.holePunchSourcePositionCount ?? 0}:${activeModel.meshModifiers?.holePunchSourcePositionsBase64?.length ?? 0}`
+            : `${activeModel.id}::geom:${buildGeometryVersionKey(activeModel.geometry.geometry)}`;
+
+          const sourceId = await openPunchSource(sourceGeometry, punchSourceKey);
+          if (!sourceId) {
+            if (ownsSourceGeometry) {
+              sourceGeometry.dispose();
+            }
+            showOperationError(holePunchDesktopOnlyMessage(_));
             return;
           }
 
-          sourceGeometry = restoredFromSnapshot;
-          ownsSourceGeometry = true;
-          sourceSnapshot = snapshotGeometryPositions(sourceGeometry);
-        } else {
-          sourceGeometry = activeModel.geometry.geometry.clone();
-          ownsSourceGeometry = true;
-          sourceSnapshot = snapshotGeometryPositions(sourceGeometry);
-        }
-
-        const sourceBbox = sourceGeometry.boundingBox
-          ?? new THREE.Box3().setFromBufferAttribute(sourceGeometry.getAttribute('position') as THREE.BufferAttribute);
-        const sourceSize = sourceBbox.getSize(new THREE.Vector3());
-        const toMm = (norm: number, min: number, span: number) => min + (norm * (span <= 1e-9 ? 0 : span));
-        const toNorm = (value: number, min: number, span: number) => (span <= 1e-9 ? 0.5 : (value - min) / span);
-
-        const punchOptions: PunchOptions = {
-          punches: punchesToApply.map((placement) => {
-            const axis = new THREE.Vector3(
-              placement.direction[0],
-              placement.direction[1],
-              placement.direction[2],
-            );
-            if (axis.lengthSq() <= 1e-12) {
-              axis.set(0, 0, -1);
-            } else {
-              axis.normalize();
+          const result = await punchStoredSource(sourceId, punchOptions);
+          if (!result) {
+            if (ownsSourceGeometry) {
+              sourceGeometry.dispose();
             }
-
-            const axisScaleFactor = getDirectionScaleFactor(axis, activeModel.transform.scale);
-            const radialScaleFactor = getRadialScaleFactor(axis, activeModel.transform.scale);
-            const localOutsideProtrusionMm = worldMmToLocalMm(
-              HOLE_PUNCH_OUTSIDE_PROTRUSION_MM,
-              axisScaleFactor,
-            );
-            const localDepthMm = worldMmToLocalMm(placement.depthMm, axisScaleFactor);
-            const localRadiusMm = worldMmToLocalMm(placement.radiusMm, radialScaleFactor);
-            const localRadiusYMm = placement.radiusYMm != null
-              ? worldMmToLocalMm(placement.radiusYMm, radialScaleFactor)
-              : undefined;
-
-            const surfaceCenterMm = new THREE.Vector3(
-              toMm(placement.centerNorm[0], sourceBbox.min.x, sourceSize.x),
-              toMm(placement.centerNorm[1], sourceBbox.min.y, sourceSize.y),
-              toMm(placement.centerNorm[2], sourceBbox.min.z, sourceSize.z),
-            );
-
-            // Punch kernel expects cylinder start at centerNorm and extends along
-            // direction for lengthMm. Shift start slightly opposite axis so cut
-            // spans outside protrusion + requested depth inside.
-            const shiftedStartMm = surfaceCenterMm.clone().add(
-              axis.clone().multiplyScalar(-localOutsideProtrusionMm),
-            );
-
-            const shiftedStartNorm: [number, number, number] = [
-              toNorm(shiftedStartMm.x, sourceBbox.min.x, sourceSize.x),
-              toNorm(shiftedStartMm.y, sourceBbox.min.y, sourceSize.y),
-              toNorm(shiftedStartMm.z, sourceBbox.min.z, sourceSize.z),
-            ];
-
-            // No longer clamp centerNorm to [0,1] — the Rust backend now
-            // accepts out-of-bounds values so holes pulled outside the model
-            // bbox via the gizmo stay exactly where the user positioned them.
-            // The outside-protrusion shift may push the start past the bbox
-            // boundary; compute the effective extra length from the actual
-            // (unclamped) offset between surface center and shifted start.
-            const shiftedStartMmActual = new THREE.Vector3(
-              toMm(shiftedStartNorm[0], sourceBbox.min.x, sourceSize.x),
-              toMm(shiftedStartNorm[1], sourceBbox.min.y, sourceSize.y),
-              toMm(shiftedStartNorm[2], sourceBbox.min.z, sourceSize.z),
-            );
-
-            const effectiveOutsideMm = Math.max(
-              0,
-              surfaceCenterMm.clone().sub(shiftedStartMmActual).dot(axis),
-            );
-
-            return {
-              centerNorm: shiftedStartNorm,
-              radiusMm: localRadiusMm,
-              radiusYMm: localRadiusYMm,
-              direction: [axis.x, axis.y, axis.z] as [number, number, number],
-              lengthMm: localDepthMm + effectiveOutsideMm,
-            };
-          }),
-        };
-
-        const punchSourceKey = useAppendOnlyFastPath
-          ? `${activeModel.id}::append:${buildGeometryVersionKey(activeModel.geometry.geometry)}::${appendOnlyNewPlacements.length}`
-          : hasStoredPunchSource
-          ? `${activeModel.id}::hole-source:${activeModel.meshModifiers?.holePunchSourcePositionCount ?? 0}:${activeModel.meshModifiers?.holePunchSourcePositionsBase64?.length ?? 0}`
-          : `${activeModel.id}::geom:${buildGeometryVersionKey(activeModel.geometry.geometry)}`;
-
-        const staged = await stagePunchSource(sourceGeometry, punchSourceKey);
-        if (!staged) {
-          if (ownsSourceGeometry) {
-            sourceGeometry.dispose();
+            showOperationError(holePunchDesktopOnlyMessage(_));
+            return;
           }
-          showOperationError('Hole punching is available in DragonFruit Desktop only.');
-          return;
-        }
 
-        const result = await punchFromCapturedSource(punchOptions);
-        if (!result) {
-          if (ownsSourceGeometry) {
-            sourceGeometry.dispose();
+          // Detect manifold boolean failure: if the output triangle count matches
+          // the source (mesh unchanged) despite valid punches, the mesh is too
+          // damaged for boolean operations. We compare output vs source rather
+          // than removedTriangleCount because manifold re-triangulation can
+          // increase the triangle count (e.g., 136 → 210), making a saturating
+          // subtraction report zero triangles removed even when the boolean
+          // succeeded (non-hollowed meshes are especially prone to this).
+          if (result.report.outputTriangleCount === result.report.sourceTriangleCount && result.report.punchCount > 0) {
+            if (ownsSourceGeometry) {
+              sourceGeometry.dispose();
+            }
+            setShowDamagedModelDialog(true);
+            return;
           }
-          showOperationError('Hole punching is available in DragonFruit Desktop only.');
-          return;
-        }
 
-        // Detect manifold boolean failure: if the output triangle count matches
-        // the source (mesh unchanged) despite valid punches, the mesh is too
-        // damaged for boolean operations. We compare output vs source rather
-        // than removedTriangleCount because manifold re-triangulation can
-        // increase the triangle count (e.g., 136 → 210), making a saturating
-        // subtraction report zero triangles removed even when the boolean
-        // succeeded (non-hollowed meshes are especially prone to this).
-        if (result.report.outputTriangleCount === result.report.sourceTriangleCount && result.report.punchCount > 0) {
-          if (ownsSourceGeometry) {
-            sourceGeometry.dispose();
-          }
-          setShowDamagedModelDialog(true);
-          return;
-        }
+          // Backend work is done — switch the blocking overlay to the
+          // "loading mesh" message and let it paint before the heavy
+          // synchronous finalization below (see handleApplyHollowing).
+          beginFinalizing('holePunch');
+          await nextPaint();
 
-        // Backend work is done — switch the blocking overlay to the
-        // "loading mesh" message and let it paint before the heavy
-        // synchronous finalization below (see handleApplyHollowing).
-        beginFinalizing('holePunch');
-        await nextPaint();
+          const nextGeometry = new THREE.BufferGeometry();
+          nextGeometry.setAttribute('position', new THREE.BufferAttribute(result.positions, 3));
+          nextGeometry.computeVertexNormals();
+          nextGeometry.computeBoundingBox();
+          nextGeometry.computeBoundingSphere();
 
-        const nextGeometry = new THREE.BufferGeometry();
-        nextGeometry.setAttribute('position', new THREE.BufferAttribute(result.positions, 3));
-        nextGeometry.computeVertexNormals();
-        nextGeometry.computeBoundingBox();
-        nextGeometry.computeBoundingSphere();
-
-        // The punched geometry and the modifiers that record it land as one undo step.
-        const replaced = scene.replaceModelGeometry(
-          activeModel.id,
-          nextGeometry,
-          PUNCH_HOLES_LABEL,
-          {
-            meshModifiersAfter: {
-              ...(activeModel.meshModifiers ?? {}),
-              holePunches: persisted,
-              holePunchAppliedPlacements: persisted,
-              holePunchesBakedIntoGeometry: true,
-              holePunchSourcePositionsBase64: sourceSnapshot.sourcePositionsBase64,
-              holePunchSourcePositionCount: sourceSnapshot.sourcePositionCount,
+          // The punched geometry and the modifiers that record it land as one undo step.
+          const replaced = replaceModelGeometry(
+            activeModel.id,
+            nextGeometry,
+            PUNCH_HOLES_LABEL,
+            {
+              meshModifiersAfter: {
+                ...(activeModel.meshModifiers ?? {}),
+                holePunches: persisted,
+                holePunchAppliedPlacements: persisted,
+                holePunchesBakedIntoGeometry: true,
+                holePunchSourcePositionsBase64: sourceSnapshot.sourcePositionsBase64,
+                holePunchSourcePositionCount: sourceSnapshot.sourcePositionCount,
+              },
             },
-          },
-        );
-        if (!replaced) {
+          );
+          if (!replaced) {
+            if (ownsSourceGeometry) {
+              sourceGeometry.dispose();
+            }
+            nextGeometry.dispose();
+            clearFinalizing();
+            return;
+          }
+
           if (ownsSourceGeometry) {
             sourceGeometry.dispose();
           }
-          nextGeometry.dispose();
-          clearFinalizing();
-          return;
-        }
 
-        if (ownsSourceGeometry) {
-          sourceGeometry.dispose();
-        }
-
-        // Hole-punched geometry just replaced the model — invalidate the
-        // hollowing source cache so future hollowing previews resolve from
-        // the current (hole-punched) geometry rather than a stale snapshot.
-        hollowingSourceByModelIdRef.current.delete(activeModel.id);
-      } catch (error) {
+          // Hole-punched geometry just replaced the model — invalidate the
+          // hollowing source cache so future hollowing previews resolve from
+          // the current (hole-punched) geometry rather than a stale snapshot.
+          hollowingSourceByModelIdRef.current.delete(activeModel.id);
+        });
+        if (outcome.ok) return outcome.value;
+        const error = outcome.error;
         const message = error instanceof Error ? error.message : String(error);
-        showOperationError(`Hole punching failed: ${message}`);
+        showOperationError(holePunchFailedMessage(message, _));
         clearFinalizing();
-      } finally {
+      }, () => {
         setIsApplyingHolePunch(false);
-      }
+      });
     })();
-  }, [activeHolePunchPlacements, beginFinalizing, clearFinalizing, nextPaint, persistActiveModelModifiers, scene, sleep]);
+  }, [_, activeHolePunchPlacements, beginFinalizing, clearFinalizing, nextPaint, persistActiveModelModifiers, sleep, hollowingSourceByModelIdRef, replaceModelGeometry, sceneActiveModel, setIsApplyingHolePunch, setShowDamagedModelDialog, showOperationError]);
 
   React.useEffect(() => {
     if (!pendingHolePunchAutoApplyModelId) return;
     if (isApplyingHollowing || isApplyingHolePunch) return;
 
-    const activeModel = scene.activeModel;
+    const activeModel = sceneActiveModel;
     if (!activeModel || activeModel.id !== pendingHolePunchAutoApplyModelId) {
       return;
     }
@@ -1315,7 +1337,8 @@ export function useHolePunchManager({
     isApplyingHolePunch,
     isApplyingHollowing,
     pendingHolePunchAutoApplyModelId,
-    scene.activeModel,
+    sceneActiveModel,
+    setPendingHolePunchAutoApplyModelId,
   ]);
 
   return {

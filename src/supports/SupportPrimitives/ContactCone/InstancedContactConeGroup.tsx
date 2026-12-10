@@ -9,6 +9,7 @@ import { HIDDEN_INSTANCE_MATRIX } from '../hiddenInstanceMatrix';
 import { INSTANCED_MESH_RAYCAST } from '../instancedRaycast';
 import { writeInstanceColors } from '../instanceColorWriter';
 import { buildProxyHoverIndex, createProxyHoverRaycast, type ProxyHoverTarget } from '../../proxyHoverIndex';
+import { supportAnswersPointer } from '@/features/scene/plates/plateInteractivity';
 import { subscribeToProfileStore, getProfileStoreSnapshot, getProfileStoreServerSnapshot, getActiveMaterialProfile, getActivePrinterProfile } from '@/features/profiles/profileStore';
 import { calculateTipOffset } from '@/supports/rendering/calculateTipOffset';
 import { quantizeToScale } from '@/utils/math';
@@ -67,6 +68,8 @@ interface InstancedContactConeGroupProps {
      * few and large: the batch is keyed on the tip's shape ratio alone.
      */
     grabRadiusAt?: (distance: number) => number;
+    /** Models on another bed: their cones stay out of the hover index. See InstancedShaftGroup. */
+    pointerSceneryModelIds?: ReadonlySet<string>;
     /**
      * Raycast override, for a caller that wants to answer hover itself.
      */
@@ -107,11 +110,32 @@ export function coneShapeRatio(cone: InstancedContactCone): number {
 }
 
 /**
+ * Quantization of the frustum's end-to-end ratio, in ratio units.
+ *
+ * The ratio is the only cone shape parameter an instance matrix cannot carry,
+ * so it is part of the bucket key — and the key is a draw-call count: each
+ * bucket mounts up to three instanced meshes, in every layer that draws it.
+ * A real plate's body-to-contact ratio varies continuously with the support
+ * profile (the 20-model scene has 342 distinct values at 0.001 precision), so
+ * 0.001 precision produced **2111 draw calls** and a 10 ms CPU render on an
+ * RTX 3080.
+ *
+ * 0.1 parts of the ratio is a body-radius error of at most 5% *of the contact
+ * radius* — microns at print resolution — and collapses those 342 values to
+ * 34 buckets (17 for the active model), where 0.05 left about twice as many.
+ * Cone draw calls are the support layer's bulk and, unlike shafts and joints,
+ * they cannot be split spatially without multiplying the buckets, so this is
+ * the direct lever on them.
+ */
+export const CONE_RATIO_BUCKET_STEP = 0.1;
+export const CONE_RATIO_BUCKETS_PER_UNIT = 1 / CONE_RATIO_BUCKET_STEP;
+
+/**
  * The key one cone's mesh is grouped under: its profile type and shape ratio, and
  * nothing else. Two cones that differ only in size share a mesh.
  */
 export function coneBucketKey(cone: InstancedContactCone): string {
-    return `${getProfileType(cone.profile)}:${quantizeToScale(coneShapeRatio(cone), 1000)}`;
+    return `${getProfileType(cone.profile)}:${quantizeToScale(coneShapeRatio(cone), CONE_RATIO_BUCKETS_PER_UNIT)}`;
 }
 
 /**
@@ -135,13 +159,23 @@ export function conePrimitiveScales(
     };
 }
 
-const getProfileType = (profile: SupportTipProfile): 'disk' | 'sphere' | 'legacy' => {
+/**
+ * The profile kind a cone is drawn as. Exported because the capacity batch keys
+ * its contact-primitive split on it: `disk` profiles also draw the nib, `sphere`
+ * and `legacy` draw the tip ball alone.
+ */
+export const getProfileType = (profile: SupportTipProfile): 'disk' | 'sphere' | 'legacy' => {
     if (profile.type === 'disk') return 'disk';
     if (profile.type === 'sphere') return 'sphere';
     return 'legacy';
 };
 
-const getDiskThicknessForCone = (cone: InstancedContactCone): number => {
+/**
+ * The nib thickness this cone is drawn with: the authored override, else the
+ * angle-dependent `calculateDiskThickness`. Exported so a batch that writes the
+ * same disk from a slot list cannot drift from the legacy group's value.
+ */
+export const getDiskThicknessForCone = (cone: InstancedContactCone): number => {
     if (cone.profile.type !== 'disk') return 0;
     const effectiveSurfaceNormal = cone.surfaceNormal ?? cone.normal;
     return cone.diskLengthOverride ?? calculateDiskThickness(effectiveSurfaceNormal, cone.normal, cone.profile);
@@ -191,6 +225,7 @@ function ConeBucketMesh({
     instanceColor,
     isHidden,
     grabRadiusAt,
+    pointerSceneryModelIds,
     raycast,
     onConeClick,
     onConePointerDown,
@@ -212,6 +247,8 @@ function ConeBucketMesh({
     instanceColor?: (cone: InstancedContactCone) => THREE.Color;
     isHidden?: (cone: InstancedContactCone) => boolean;
     grabRadiusAt?: (distance: number) => number;
+    /** Models on another bed: their cones stay out of the hover index. See InstancedShaftGroup. */
+    pointerSceneryModelIds?: ReadonlySet<string>;
     raycast?: THREE.Object3D['raycast'];
     onConeClick?: (cone: InstancedContactCone, event: ThreeEvent<MouseEvent>) => void;
     onConePointerDown?: (cone: InstancedContactCone, event: ThreeEvent<PointerEvent>) => void;
@@ -254,9 +291,10 @@ function ConeBucketMesh({
                 radius: Math.max(0.2, (cone.profile.contactDiameterMm ?? 1) / 2),
             };
         });
-        const index = buildProxyHoverIndex(targets);
+        const pickable = targets.filter((target) => supportAnswersPointer(target.modelId, pointerSceneryModelIds));
+        const index = buildProxyHoverIndex(pickable);
         return index ? createProxyHoverRaycast(index, grabRadiusAt) : undefined;
-    }, [grabRadiusAt, bucket.cones]);
+    }, [grabRadiusAt, bucket.cones, pointerSceneryModelIds]);
 
     const writeConeMatrices = React.useCallback((index: number, cone: InstancedContactCone, hidden: boolean) => {
         const meshes = [diskRef.current, bodyRef.current, tipSphereRef.current, overlayDiskRef.current, overlayBodyRef.current, overlayTipSphereRef.current];
@@ -482,7 +520,7 @@ function ConeBucketMesh({
                     {...sharedHandlers}
                     raycast={raycast ?? INSTANCED_MESH_RAYCAST}
                 >
-                    <sphereGeometry args={[1, 10, 8]} />
+                    <sphereGeometry args={[1, 8, 6]} />
                     <meshStandardMaterial
                         color={instanceColor ? '#ffffff' : (discColor ?? color)}
                         emissive={emissive}
@@ -518,7 +556,7 @@ function ConeBucketMesh({
                             renderOrder={100000}
                             material={outOfBoundsMaterial}
                         >
-                            <sphereGeometry args={[1, 10, 8]} />
+                            <sphereGeometry args={[1, 8, 6]} />
                         </instancedMesh>
                     )}
                     {bucket.profileType === 'disk' && (
@@ -553,6 +591,7 @@ export function InstancedContactConeGroup({
     instanceColor,
     isHidden,
     grabRadiusAt,
+    pointerSceneryModelIds,
     raycast,
     onConeClick,
     onConePointerDown,
@@ -641,6 +680,7 @@ export function InstancedContactConeGroup({
                     instanceColor={instanceColor}
                     isHidden={isHidden}
                     grabRadiusAt={grabRadiusAt}
+                    pointerSceneryModelIds={pointerSceneryModelIds}
                     raycast={raycast}
                     onConeClick={onConeClick}
                     onConePointerDown={onConePointerDown}

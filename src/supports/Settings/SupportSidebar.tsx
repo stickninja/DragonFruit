@@ -29,6 +29,7 @@ import {
     getSupportSettingsForTarget,
     type EditableSupportTarget,
 } from '../state';
+import { getSupportTypeDescriptor } from '../supportTypeRegistry';
 import { checkPresetDrift, findMatchingPresetIdForSettings, getPresetById } from './presets';
 import { createDefaultSettings, type SupportSettings } from './types';
 import { SUPPORT_PROFILE_LIMITS } from './defaults';
@@ -41,7 +42,7 @@ import {
     GridSettingsCard,
     SidebarPanelTabs,
 } from './components';
-import { Card, CardHeader, IconButton } from '@/components/atoms';
+import { Card, CardHeader, IconButton, BlockingOverlay } from '@/components/atoms';
 import { PanelCollapseToggle } from '@/components/atoms/PanelCollapseToggle';
 import { NumberInput } from '@/components/ui/NumberInput';
 import { SelectDropdown } from '@/components/ui/SelectDropdown';
@@ -78,6 +79,7 @@ import type { SidebarPanel } from './sidebarPanels';
 import { resetSupportSettingsScrollForTabChange } from './supportSidebarScroll';
 import { Trans } from '@lingui/react/macro';
 import { adjustSupportSettingsLabel } from '@/supports/history/supportHistoryLabels';
+import { useEscapeToClose } from '@/hotkeys/useEscapeToClose';
 
 const INPUT_CLASS = 'ui-input h-8 w-full px-2.5 text-xs sm:text-sm text-center no-spinners !bg-[var(--surface-0)]';
 const SECTION_CARD_STYLE: React.CSSProperties = {
@@ -109,30 +111,6 @@ const OVERFLOW_COMPACT_KIND_SET = new Set<SidebarPanel>(
  * show it -- the default panel, which is the one shown on opening.
  */
 const POPUP_PREVIEW_KIND_SET = new Set<SidebarPanel>([DEFAULT_SIDEBAR_PANEL]);
-
-function hasMeaningfulSupportEditChange(
-    before: SupportEditHistorySnapshot,
-    after: SupportEditHistorySnapshot,
-): boolean {
-    const beforeSupport = {
-        ...before.support,
-        selectedId: null,
-        selectedCategory: null,
-        hoveredId: null,
-        hoveredCategory: 'none' as const,
-    };
-    const afterSupport = {
-        ...after.support,
-        selectedId: null,
-        selectedCategory: null,
-        hoveredId: null,
-        hoveredCategory: 'none' as const,
-    };
-
-    // Kickstands, their roots and their knots all live on SupportState, so
-    // this comparison covers them.
-    return JSON.stringify(beforeSupport) !== JSON.stringify(afterSupport);
-}
 
 function Section({
     title,
@@ -173,20 +151,49 @@ function fieldFocusProps(
  * Main settings panel for support mode.
  * Displays presets and editable settings for tip, shaft, roots, base flare, and grid.
  */
+<<<<<<< HEAD
 export function SupportSidebar({ activeModelId = null, activePlateId = null, modelPlateId = null, plateModelIds = [], plateBounds = null, isPlateLocked = false }: { activeModelId?: string | null; activePlateId?: string | null; modelPlateId?: string | null; plateModelIds?: readonly string[]; plateBounds?: GridPreviewContext['plateBounds']; isPlateLocked?: boolean }) {
+=======
+/**
+ * The target's settings, decoded from `entity`, its row in the store. Taking the
+ * row keys a memoized read on it, so every edit to the support reads them again.
+ */
+function settingsOfTarget(target: EditableSupportTarget | null, entity: unknown): SupportSettings | null {
+    return target && entity ? getSupportSettingsForTarget(target) : null;
+}
+
+type AutoBraceStatus = { kind: 'success' | 'warning' | 'error'; message: string };
+
+/** Runs Auto Brace and words the outcome for the status line. */
+function runAutoBraceForStatus(translate: Parameters<typeof formatAutoBraceStatus>[1]): AutoBraceStatus {
+    try {
+        const result = runAutoBracing();
+        const message = formatAutoBraceStatus(result, translate);
+        const partial = !result.changed || result.skippedSupportCount > 0;
+        return { kind: partial ? 'warning' : 'success', message };
+    } catch (err) {
+        console.error('[SupportSidebar] Auto Brace failed:', err);
+        return { kind: 'error', message: translate(msg`Auto Brace failed. Check console for details.`) };
+    }
+}
+
+export function SupportSidebar({ activeModelId = null }: { activeModelId?: string | null }) {
+>>>>>>> 968a73d9
     const { _ } = useLingui();
     usePresetHotkeys();
     const autoBracingHotkeyActive = useActionActive('SUPPORTS', 'AUTO_BRACING');
     const settings = useSyncExternalStore(subscribeToSettings, getSettings, getSettings);
     const [saveStatus, setSaveStatus] = useState<'idle' | 'saved' | 'error'>('idle');
     const [presetSaveTrigger, setPresetSaveTrigger] = useState(0);
-    const [autoBraceStatus, setAutoBraceStatus] = useState<{ kind: 'success' | 'warning' | 'error'; message: string } | null>(null);
+    const [autoBraceStatus, setAutoBraceStatus] = useState<AutoBraceStatus | null>(null);
+    const [clearingBraces, setClearingBraces] = useState(false);
     const [defaultsAnimating, setDefaultsAnimating] = useState(false);
     const [expanded, setExpanded] = React.useState(true);
     const [devToolsOpen, setDevToolsOpen] = useState(false);
     const saveStatusTimeoutRef = React.useRef<number | null>(null);
     const autoBraceStatusTimeoutRef = React.useRef<number | null>(null);
     const autoBracingHotkeyWasActiveRef = React.useRef(false);
+    const clearingBracesRef = React.useRef(false);
     const isAdaptiveConeAngle = (settings.tip.coneAngleMode ?? 'normal') === 'adaptive';
     const sidebarPanelState = React.useSyncExternalStore(subscribeToSidebarPanel, getSidebarPanelSnapshot, getSidebarPanelSnapshot);
     const activePanel = sidebarPanelState.panel;
@@ -206,16 +213,20 @@ export function SupportSidebar({ activeModelId = null, activePlateId = null, mod
         () => resolveEditableSupportTarget(supportState.selectedId, selectedCategory),
         [supportState.selectedId, selectedCategory],
     );
-    const editableTargetKey = resolvedTarget ? `${resolvedTarget.kind}:${resolvedTarget.id}` : null;
-    const editableTarget = React.useMemo(
-        () => resolvedTarget,
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- identity follows the key
-        [editableTargetKey],
+    // A new target only when the kind or id changes, not on every resolve.
+    const targetKind = resolvedTarget?.kind ?? null;
+    const targetId = resolvedTarget?.id ?? null;
+    const editableTarget = React.useMemo<EditableSupportTarget | null>(
+        () => (targetKind && targetId ? { kind: targetKind, id: targetId } : null),
+        [targetKind, targetId],
     );
-    const selectedSupportSettings = React.useMemo(() => {
-        if (!editableTarget) return null;
-        return getSupportSettingsForTarget(editableTarget);
-    }, [editableTarget, supportState]);
+    const targetEntity = editableTarget
+        ? supportState[getSupportTypeDescriptor(editableTarget.kind).location.key][editableTarget.id]
+        : undefined;
+    const selectedSupportSettings = React.useMemo(
+        () => settingsOfTarget(editableTarget, targetEntity),
+        [editableTarget, targetEntity],
+    );
     const selectedPresetIdOverride = React.useMemo(() => {
         if (!editableTarget || !selectedSupportSettings) return undefined;
         return findMatchingPresetIdForSettings(selectedSupportSettings);
@@ -393,14 +404,11 @@ export function SupportSidebar({ activeModelId = null, activePlateId = null, mod
         }
 
         if (before) {
-            const after = captureSupportEditSnapshot();
-            if (hasMeaningfulSupportEditChange(before, after)) {
-                pushSupportEditHistory(
-                    adjustSupportSettingsLabel(target.kind),
-                    before,
-                    after,
-                );
-            }
+            pushSupportEditHistory(
+                adjustSupportSettingsLabel(target.kind),
+                before,
+                captureSupportEditSnapshot(),
+            );
         }
 
         editSessionBeforeSnapshotRef.current = null;
@@ -599,18 +607,7 @@ export function SupportSidebar({ activeModelId = null, activePlateId = null, mod
     }, []);
 
     const handleAutoBrace = React.useCallback(() => {
-        try {
-            const result = runAutoBracing();
-            const message = formatAutoBraceStatus(result, _);
-            if (!result.changed || result.skippedSupportCount > 0) {
-                setAutoBraceStatus({ kind: 'warning', message });
-            } else {
-                setAutoBraceStatus({ kind: 'success', message });
-            }
-        } catch (err) {
-            console.error('[SupportSidebar] Auto Brace failed:', err);
-            setAutoBraceStatus({ kind: 'error', message: _(msg`Auto Brace failed. Check console for details.`) });
-        }
+        setAutoBraceStatus(runAutoBraceForStatus(_));
 
         if (autoBraceStatusTimeoutRef.current !== null) {
             window.clearTimeout(autoBraceStatusTimeoutRef.current);
@@ -644,6 +641,9 @@ export function SupportSidebar({ activeModelId = null, activePlateId = null, mod
         }, 2800);
     }, [activeModelId, _]);
 
+    // The hotkey's rising edge runs the same UI action as clicking the Auto Brace button.
+    const runAutoBraceFromHotkey = React.useEffectEvent(() => handleAutoBrace());
+
     useEffect(() => {
         if (shouldRunAutoBracingHotkey({
             active: autoBracingHotkeyActive,
@@ -653,14 +653,11 @@ export function SupportSidebar({ activeModelId = null, activePlateId = null, mod
             curvePageVisible: showCurvePage,
             modalOpen: document.querySelector('[role="dialog"][aria-modal="true"]') !== null,
         })) {
-            // This effect translates the centralized hotkey's rising edge into
-            // the same UI action as clicking the Auto Brace button.
-            // eslint-disable-next-line react-hooks/set-state-in-effect
-            handleAutoBrace();
+            runAutoBraceFromHotkey();
         }
 
         autoBracingHotkeyWasActiveRef.current = autoBracingHotkeyActive;
-    }, [activePanel, autoBracingHotkeyActive, expanded, handleAutoBrace, showCurvePage]);
+    }, [activePanel, autoBracingHotkeyActive, expanded, showCurvePage]);
 
     const getInputProps = React.useCallback((key: string, baseClass: string) => {
         const isActive = activeKey === key;

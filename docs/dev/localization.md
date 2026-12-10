@@ -5,7 +5,11 @@ UI translations. Strings are marked in the source with the Lingui macros
 (`` t`…` ``, `` msg`…` `` resolved via `useLingui()`, or `<Trans>`), and the SWC
 plugin transforms them at build time.
 
+<<<<<<< HEAD
 **Supported locales:** English (source), Spanish, German, French, Slovak, Czech.
+=======
+**Supported locales:** English (source), Spanish, German, French, Slovak, Czech, Brazilian Portuguese, Italian, Dutch.
+>>>>>>> 968a73d9
 
 ## Catalogs
 

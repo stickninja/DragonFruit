@@ -28,6 +28,10 @@ import {
 } from '@/features/updater/updaterMessages';
 import { useLocaleFormat } from '@/hooks/useLocaleFormat';
 import type { UnitFormat } from '@/utils/unitFormatting';
+import { attemptAsync } from '@/utils/compilerControlFlow';
+
+// Dynamic imports live outside components: the React Compiler cannot lower `import()`.
+const loadUpdateBridge = () => import('@/features/updater/updateBridge');
 
 // Helpers
 // ---------------------------------------------------------------------------
@@ -259,7 +263,8 @@ function AvailableState({
         actions={
           <>
             <Button variant="secondary" size="auto" className="!h-9 px-4 text-xs" onClick={() => setShowWarning(false)}>{_(msg`Cancel`)}</Button>
-            <Button variant="tinted-accent" size="auto" className="!h-9 px-4 text-xs inline-flex items-center justify-center gap-1.5" onClick={async () => { setShowWarning(false); try { await (window as unknown as { __df_flushAutosave?: () => Promise<void> }).__df_flushAutosave?.(); } catch {} try { await new Promise<void>((r) => setTimeout(r, 400)); } catch {} onDownload(); }}>{_(msg`Update & Restart`)}</Button>
+            <Button variant="tinted-accent" size="auto" className="!h-9 px-4 text-xs inline-flex items-center justify-center gap-1.5" onClick={async () => { setShowWarning(false); const attempted = await attemptAsync(async () => { await (window as unknown as { __df_flushAutosave?: () => Promise<void> }).__df_flushAutosave?.(); });
+            if (!attempted.ok) {} try { await new Promise<void>((r) => setTimeout(r, 400)); } catch {} onDownload(); }}>{_(msg`Update & Restart`)}</Button>
           </>
         }
       >
@@ -308,7 +313,7 @@ function DownloadingState({
         </span>
         <span className="min-w-0">
           <span className="block text-lg font-bold" style={{ color: 'var(--text-strong)' }}>
-            <Trans>Downloading Update</Trans>
+            <Trans>Downloading update</Trans>
           </span>
           <span className="block text-sm mt-1.5 font-medium" style={{ color: 'var(--text-muted)' }}>
             {formatUpdateDownloadedBytes(formatBytes(downloaded, fmt), formatBytes(contentLength, fmt), pct, _)}
@@ -461,7 +466,7 @@ function ErrorState({
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold" style={{ color: 'var(--text-strong)' }}>
-            <Trans>Update Failed</Trans>
+            <Trans>Update failed</Trans>
           </span>
           <span className="block text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
             {message}
@@ -522,7 +527,7 @@ export function UpdateCheckerSection({
       enableAllowSameVersionForSession();
       console.log('[updater] debug Ctrl+Shift+U -> allow_same_version enabled for session, channel:', channel);
       try {
-        const { fetchUpdateInfo } = await import('@/features/updater/updateBridge');
+        const { fetchUpdateInfo } = await loadUpdateBridge();
         const info = await fetchUpdateInfo(channel, true);
         console.log('[updater] debug fetch result:', info);
         if (info) setDebugForceAvailable({ status: 'available', info } as UpdateState);
@@ -546,7 +551,7 @@ export function UpdateCheckerSection({
     enableAllowSameVersionForSession();
     console.log('[updater] Install in Up to date clicked, fetching allowSameVersion=true, channel:', channel);
     try {
-      const { fetchUpdateInfo } = await import('@/features/updater/updateBridge');
+      const { fetchUpdateInfo } = await loadUpdateBridge();
       const info = await fetchUpdateInfo(channel, true);
       console.log('[updater] forceInstall fetch result:', info);
       if (info) {

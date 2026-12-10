@@ -96,6 +96,17 @@ test('Overlap resolution: Ctrl+Alt leaf activates and Alt branch suppresses', ()
     assert.equal(isActionActiveSync('SUPPORTS', 'BRANCH_PLACEMENT'), false, 'Ctrl+Alt press should suppress BRANCH_PLACEMENT');
 });
 
+test('Alt+Q keeps both branch placement and force placement active', () => {
+    hotkeyStore.getState().clearKeys();
+    hotkeyStore.getState().pressKey('Alt');
+    hotkeyStore.getState().pressKey('q', { altKey: true });
+
+    assert.equal(isActionActiveSync('SUPPORTS', 'BRANCH_PLACEMENT'), true, 'Alt must keep branch placement active');
+    assert.equal(isActionActiveSync('SUPPORTS', 'FORCE_PLACE_SUPPORT'), true, 'Q must force placement while Alt is held');
+
+    hotkeyStore.getState().clearKeys();
+});
+
 test('Hotkey Registry: ignores keys when typing in input or textarea', () => {
     hotkeyStore.getState().clearKeys();
     const cleanup = setupHotkeyListeners();
@@ -178,6 +189,40 @@ test('Ctrl+A stays Ctrl+A when Control is released before A', () => {
     dispatchWindowEvent('keydown', keyEvent('Alt', { altKey: true }));
     assert.equal(isActionActiveSync('SUPPORTS', 'BRANCH_PLACEMENT'), true, 'a bare Alt press must still place branches');
     dispatchWindowEvent('keyup', keyEvent('Alt'));
+
+    cleanup();
+});
+
+// Regression: Firefox on macOS sends no keyup for a key released before Cmd. The
+// V of a Cmd+V stayed pressed, so every later Cmd press (a Cmd+Z) pasted again.
+test('Releasing Cmd releases the keys pressed under it', () => {
+    hotkeyStore.getState().clearKeys();
+    const cleanup = setupHotkeyListeners();
+    const divTarget = new (global as any).HTMLElement('DIV');
+    const keyEvent = (key: string, modifiers: Record<string, boolean> = {}) => ({
+        key,
+        target: divTarget,
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey: false,
+        altKey: false,
+        preventDefault() {},
+        ...modifiers,
+    });
+
+    // J is held before Cmd, so its keyup will still come: Cmd must not drop it.
+    dispatchWindowEvent('keydown', keyEvent('j'));
+    dispatchWindowEvent('keydown', keyEvent('Meta', { metaKey: true }));
+    dispatchWindowEvent('keydown', keyEvent('v', { metaKey: true }));
+    // V is released first, and its keyup never arrives.
+    dispatchWindowEvent('keyup', keyEvent('Meta'));
+
+    assert.equal(isKeyPressedSync('v'), false, 'V must not outlive the Cmd it was pressed with');
+    assert.equal(isKeyPressedSync('j'), true, 'a key held before Cmd keeps its own keyup');
+
+    dispatchWindowEvent('keydown', keyEvent('Meta', { metaKey: true }));
+    dispatchWindowEvent('keydown', keyEvent('z', { metaKey: true }));
+    assert.equal(isKeyPressedSync('v'), false, 'a new Cmd press must not bring the old V back');
 
     cleanup();
 });

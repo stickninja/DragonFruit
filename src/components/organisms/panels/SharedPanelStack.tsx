@@ -1,17 +1,16 @@
 import React from 'react';
 import * as THREE from 'three';
-import { VisualSettingsPanel } from '@/components/controls/VisualSettingsPanel';
 import type { SliceExportArtifact, SliceExportResult } from '@/features/slicing/sliceExportOrchestrator';
 import type { useSceneCollectionManager } from '@/features/scene/useSceneCollectionManager';
-import type { useSlicingManager } from '@/features/slicing/useSlicingManager';
 import type { useTransformManager } from '@/features/transform/useTransformManager';
 import { SupportInspectorPanel } from '@/supports/SupportInspectorPanel';
 import { Card, CardHeader } from '@/components/atoms/Card';
+import { registerPanelStack } from '@/components/layout/FloatingPanelStack';
 
 type DebugStamp = { perfMs: number; epochMs: number };
 type Vec3Like = { x: number; y: number; z: number };
 
-type TransformDebugStats = {
+export type TransformDebugStats = {
   activeModel: unknown;
   storeTransform: { position: THREE.Vector3; rotation: Vec3Like; scale: THREE.Vector3 } | null;
   liveTransform: { position: THREE.Vector3; rotation: Vec3Like; scale: THREE.Vector3 };
@@ -101,20 +100,13 @@ type SupportDebugStats = {
 /** Debug rows: the support types in registry order, then the primitives. */
 export type SharedPanelStackProps = {
   scene: ReturnType<typeof useSceneCollectionManager>;
-  slicing: ReturnType<typeof useSlicingManager>;
   transformMgr: ReturnType<typeof useTransformManager>;
-
-  // VisualSettingsPanel
-  handleSceneLayerScrubStart: React.ComponentProps<typeof VisualSettingsPanel>['onScrubStart'];
-  handleSceneLayerScrubEnd: React.ComponentProps<typeof VisualSettingsPanel>['onScrubEnd'];
-  isCrossSectionEnabled: boolean;
-  handleToggleCrossSection: () => void;
 
   // Debug overlay
   isTransformDebugOverlayOpen: boolean;
   setIsTransformDebugOverlayOpen: (open: boolean) => void;
   displayActiveModelId: string | null;
-  transformDebugStats: TransformDebugStats;
+  transformDebugStats: TransformDebugStats | null;
   supportDebugStats: SupportDebugStats;
 
   formatDebugVec3: (v: THREE.Vector3 | null | undefined) => string;
@@ -132,7 +124,8 @@ export type SharedPanelStackProps = {
   printingSendProgress: number;
   printingSendBusy: boolean;
   printingSendStageText: string | null;
-  printingLayerPreviewUrls: Array<string | null>;
+  printingLayerPreviewUrlAt: (layerNumber: number) => string | null;
+  printingLayerPreviewCount: number;
   printingArtifact: SliceExportArtifact | null;
   printingUploadDialogOpen: boolean;
   printingUploadDialogStage: 'uploading' | 'processing' | 'ready' | 'starting' | 'failed' | 'started';
@@ -143,15 +136,10 @@ export type SharedPanelStackProps = {
   printingSlicingBenchmark: SliceExportResult['benchmark'] | null;
 };
 
-/** Mode-shared floating panels: visual settings + the transform/support/printing debug overlay. */
+/** Mode-shared floating panels: the transform/support/printing debug overlay. */
 export function SharedPanelStack({
   scene,
-  slicing,
   transformMgr,
-  handleSceneLayerScrubStart,
-  handleSceneLayerScrubEnd,
-  isCrossSectionEnabled,
-  handleToggleCrossSection,
   isTransformDebugOverlayOpen,
   setIsTransformDebugOverlayOpen,
   displayActiveModelId,
@@ -170,7 +158,8 @@ export function SharedPanelStack({
   printingSendProgress,
   printingSendBusy,
   printingSendStageText,
-  printingLayerPreviewUrls,
+  printingLayerPreviewUrlAt,
+  printingLayerPreviewCount,
   printingArtifact,
   printingUploadDialogOpen,
   printingUploadDialogStage,
@@ -180,31 +169,12 @@ export function SharedPanelStack({
   printingSendStatusText,
   printingSlicingBenchmark,
 }: SharedPanelStackProps) {
-  // Invoked inline by Home (not as <JSX/>) so FloatingPanelStack can flatten these keyed panels as direct children for its layout-profile positioning. 'use no memo' keeps React Compiler from injecting a useMemoCache hook (the conditional inline call must stay hook-free).
+  // Called by FloatingPanelStack while it flattens its children (see registerPanelStack), not rendered as a component. 'use no memo' keeps React Compiler from injecting a useMemoCache hook: the call must stay hook-free.
   'use no memo';
   return (
     <>
-      {scene.models.length > 0 && scene.mode !== 'printing' && (
-        <VisualSettingsPanel
-          key="visual-settings"
-          layerIndex={slicing.layerIndex}
-          maxLayers={slicing.numLayers}
-          onLayerIndexChange={slicing.setLayerIndex}
-          onScrubStart={handleSceneLayerScrubStart}
-          onScrubEnd={handleSceneLayerScrubEnd}
-          currentHeightMm={slicing.currentHeightMm}
-          maxHeightMm={slicing.heightMm}
-          lowerLayerIndex={slicing.lowerLayerIndex}
-          onLowerLayerIndexChange={slicing.setLowerLayerIndex}
-          lowerCurrentHeightMm={slicing.lowerCurrentHeightMm}
-          crossSectionEnabled={isCrossSectionEnabled}
-          onToggleCrossSection={handleToggleCrossSection}
-          layerHeightMm={slicing.layerHeightMm}
-        />
-      )}
-
       {/* i18n-ignore-start: developer debug overlay (Ctrl+Shift+X), kept in English */}
-      {isTransformDebugOverlayOpen && (
+      {isTransformDebugOverlayOpen && transformDebugStats && (
         <Card
           key="transform-debug-overlay"
           className="font-mono text-[10px] leading-tight"
@@ -264,9 +234,9 @@ export function SharedPanelStack({
               <div className="mb-1 text-[10px] uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>
                 Preview State
               </div>
-              <div>Preview URLs loaded: {printingLayerPreviewUrls.filter(u => u !== null).length} / {printingPreviewTotalLayers}</div>
-              <div>Selected URL exists: {(printingLayerPreviewUrls[printingSelectedLayer - 1] ?? null) ? 'true' : 'false'}</div>
-              <div>Displayed URL exists: {(printingLayerPreviewUrls[printingDisplayedLayer - 1] ?? null) ? 'true' : 'false'}</div>
+              <div>Preview URLs loaded: {printingLayerPreviewCount} / {printingPreviewTotalLayers}</div>
+              <div>Selected URL exists: {printingLayerPreviewUrlAt(printingSelectedLayer) ? 'true' : 'false'}</div>
+              <div>Displayed URL exists: {printingLayerPreviewUrlAt(printingDisplayedLayer) ? 'true' : 'false'}</div>
               <div>Artifact ready: {printingArtifact ? 'true' : 'false'}</div>
               <div>Artifact name: {printingArtifact?.outputName ?? 'none'}</div>
               <div>Upload dialog open: {printingUploadDialogOpen ? 'true' : 'false'}</div>
@@ -455,3 +425,5 @@ export function SharedPanelStack({
     </>
   );
 }
+
+registerPanelStack(SharedPanelStack);

@@ -8,6 +8,12 @@ import { useLocale } from '@/components/I18nClientProvider';
 import contributors from '@/components/settings/contributors.json';
 import { SponsorsCarousel } from '@/components/settings/SponsorsCarousel';
 import { CameraSettingsTab } from '@/components/settings/CameraSettingsTab';
+import {
+  DEFAULT_CAMERA_ORBIT_PIVOT_SETTINGS,
+  getSavedCameraOrbitPivotSettings,
+  saveCameraOrbitPivotSettings,
+  type CameraOrbitPivot,
+} from '@/components/settings/cameraOrbitPivotPreferences';
 import { HotkeysSettingsTab } from '@/components/settings/HotkeysSettingsTab';
 import { MeshSettingsTab } from '@/components/settings/MeshSettingsTab';
 import { DEFAULT_BAKED_OCCLUSION_INTENSITY } from '@/features/scene/bakedOcclusion';
@@ -140,6 +146,10 @@ import {
 } from '@/features/scene/importDefaultsPreferences';
 import { Button, ColorSwatchInput, IconButton } from '@/components/atoms';
 import { FORK_DISPLAY_VERSION, INTERNAL_PACKAGE_VERSION } from '@/config/forkVersion';
+import { attemptAsync } from '@/utils/compilerControlFlow';
+
+// Dynamic imports live outside components: the React Compiler cannot lower `import()`.
+const loadCore = () => import('@tauri-apps/api/core');
 
 const DEFAULT_MESH_COLOR = '#a3a3a3';
 const DEFAULT_HEATMAP_MIN_ANGLE = 0;
@@ -460,6 +470,7 @@ export function SettingsModal({
   const [draftSelectedTintStrength, setDraftSelectedTintStrength] = useState(selectedTintStrength);
   const [draftCameraProjectionMode, setDraftCameraProjectionMode] = useState<CameraProjectionMode>(() => getSavedCameraProjectionSettings().mode);
   const [draftCameraFeelPreset, setDraftCameraFeelPreset] = useState<CameraFeelPreset>(() => getSavedCameraFeelSettings().preset);
+  const [draftCameraOrbitPivot, setDraftCameraOrbitPivot] = useState<CameraOrbitPivot>(() => getSavedCameraOrbitPivotSettings().pivot);
   const [draftCameraTrackpadPrimaryAction, setDraftCameraTrackpadPrimaryAction] = useState<CameraTrackpadPrimaryAction>(() => getSavedCameraTrackpadSettings().primaryAction);
   const [draftCameraTrackpadModifierKey, setDraftCameraTrackpadModifierKey] = useState<CameraTrackpadModifierKey>(() => getSavedCameraTrackpadSettings().modifierKey);
   const [draftCameraTrackpadPanAcceleration, setDraftCameraTrackpadPanAcceleration] = useState<number>(() => getSavedCameraTrackpadSettings().panAcceleration);
@@ -574,6 +585,7 @@ export function SettingsModal({
     setDraftSelectedTintStrength(selectedTintStrength);
     setDraftCameraProjectionMode(getSavedCameraProjectionSettings().mode);
     setDraftCameraFeelPreset(getSavedCameraFeelSettings().preset);
+    setDraftCameraOrbitPivot(getSavedCameraOrbitPivotSettings().pivot);
     setDraftCameraTrackpadPrimaryAction(getSavedCameraTrackpadSettings().primaryAction);
     setDraftCameraTrackpadModifierKey(getSavedCameraTrackpadSettings().modifierKey);
     setDraftCameraTrackpadPanAcceleration(getSavedCameraTrackpadSettings().panAcceleration);
@@ -617,7 +629,6 @@ export function SettingsModal({
     xrayOpacity,
     heatmapMinAngle,
     heatmapMaxAngle,
-    heatmapColors,
   ]);
 
   const handleThemeColorChange = React.useCallback((key: keyof ThemeCustomColors, value: string) => {
@@ -668,7 +679,7 @@ export function SettingsModal({
     if (typeof window === 'undefined') return;
 
     void (async () => {
-      try {
+      const attempted = await attemptAsync(async () => {
       const exportName = getThemeExportName();
       const exportJson = exportThemeProfileToJson({
         name: exportName,
@@ -713,15 +724,16 @@ export function SettingsModal({
       anchor.remove();
 
       window.URL.revokeObjectURL(blobUrl);
-    } catch (error) {
+    });
+      if (attempted.ok) return attempted.value;
+      const error = attempted.error;
       const message = error instanceof Error ? error.message : 'Unknown export error';
       window.alert(`Failed to export theme profile. ${message}`);
-    }
     })();
   }, [draftThemeColors, draftThemePreference, draftThemePreset, getThemeExportName]);
 
   const handleImportTheme = React.useCallback(async (file?: File) => {
-    try {
+    const attempted = await attemptAsync(async () => {
       let rawJson = '';
 
       if (file) {
@@ -742,12 +754,13 @@ export function SettingsModal({
 
       setDraftThemeProfiles(nextProfiles);
       setThemeDraftFromProfile(createdProfile.id, nextProfiles);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown import error';
-      if (message.toLowerCase().includes('cancel')) return;
-      if (typeof window !== 'undefined') {
-        window.alert(`Failed to import theme profile. ${message}`);
-      }
+    });
+    if (attempted.ok) return attempted.value;
+    const error = attempted.error;
+    const message = error instanceof Error ? error.message : 'Unknown import error';
+    if (message.toLowerCase().includes('cancel')) return;
+    if (typeof window !== 'undefined') {
+      window.alert(`Failed to import theme profile. ${message}`);
     }
   }, [draftThemeProfiles, setThemeDraftFromProfile]);
 
@@ -915,6 +928,7 @@ export function SettingsModal({
     setDraftSelectedTintStrength(DEFAULT_SELECTED_TINT_STRENGTH);
     setDraftCameraProjectionMode(DEFAULT_CAMERA_PROJECTION_SETTINGS.mode);
     setDraftCameraFeelPreset(DEFAULT_CAMERA_FEEL_SETTINGS.preset);
+    setDraftCameraOrbitPivot(DEFAULT_CAMERA_ORBIT_PIVOT_SETTINGS.pivot);
     setDraftCameraTrackpadPrimaryAction(DEFAULT_CAMERA_TRACKPAD_SETTINGS.primaryAction);
     setDraftCameraTrackpadModifierKey(DEFAULT_CAMERA_TRACKPAD_SETTINGS.modifierKey);
     setDraftCameraTrackpadPanAcceleration(DEFAULT_CAMERA_TRACKPAD_SETTINGS.panAcceleration);
@@ -1010,6 +1024,7 @@ export function SettingsModal({
     saveCameraProjectionSettings({ mode: draftCameraProjectionMode });
     saveCameraFovSettings({ fov: draftPerspectiveFov });
     saveCameraFeelSettings({ preset: draftCameraFeelPreset });
+    saveCameraOrbitPivotSettings({ pivot: draftCameraOrbitPivot });
     saveCameraTrackpadSettings({
       primaryAction: draftCameraTrackpadPrimaryAction,
       modifierKey: draftCameraTrackpadModifierKey,
@@ -1070,6 +1085,7 @@ export function SettingsModal({
     draftCameraProjectionMode,
     draftPerspectiveFov,
     draftCameraFeelPreset,
+    draftCameraOrbitPivot,
     draftCameraTrackpadPrimaryAction,
     draftCameraTrackpadModifierKey,
     draftCameraTrackpadPanAcceleration,
@@ -1087,6 +1103,7 @@ export function SettingsModal({
     draftHeatmapColors,
     draftLogLevel,
     onAmbientIntensityChange,
+    onBakedAoIntensityChange,
     onClose,
     requestClose,
     onDirectionalIntensityChange,
@@ -1475,6 +1492,8 @@ export function SettingsModal({
                   onPerspectiveFovChange={setDraftPerspectiveFov}
                   cameraFeelPreset={draftCameraFeelPreset}
                   onCameraFeelPresetChange={setDraftCameraFeelPreset}
+                  cameraOrbitPivot={draftCameraOrbitPivot}
+                  onCameraOrbitPivotChange={setDraftCameraOrbitPivot}
                   cameraTrackpadPrimaryAction={draftCameraTrackpadPrimaryAction}
                   onCameraTrackpadPrimaryActionChange={setDraftCameraTrackpadPrimaryAction}
                   cameraTrackpadModifierKey={draftCameraTrackpadModifierKey}
@@ -1729,7 +1748,7 @@ export function SettingsModal({
                                               type="button"
                                               onClick={async () => {
                                                 try {
-                                                  const { invoke } = await import('@tauri-apps/api/core');
+                                                  const { invoke } = await loadCore();
                                                   await invoke('open_external_url', { url: `https://github.com/${person.affiliation}` });
                                                 } catch { /* ignore */ }
                                               }}
@@ -1771,7 +1790,7 @@ export function SettingsModal({
                             onClick={async () => {
                               const url = DRAGONFRUIT_REPO_URL;
                               try {
-                                const { invoke } = await import('@tauri-apps/api/core');
+                                const { invoke } = await loadCore();
                                 await invoke('open_external_url', { url });
                               } catch {
                                 window.open(url, '_blank');

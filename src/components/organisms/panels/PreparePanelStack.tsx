@@ -11,6 +11,7 @@ import type { useSceneCollectionManager } from '@/features/scene/useSceneCollect
 import type { useTransformManager } from '@/features/transform/useTransformManager';
 import type { useArrangeManager } from '@/features/scene/arrange/useArrangeManager';
 import type { SelectionRotationMode } from '@/features/scene/selectionTransform';
+import { registerPanelStack } from '@/components/layout/FloatingPanelStack';
 
 export type PreparePanelStackProps = {
   scene: ReturnType<typeof useSceneCollectionManager>;
@@ -20,6 +21,9 @@ export type PreparePanelStackProps = {
 
   outsidePlateModelIds: React.ComponentProps<typeof ModelManagerPanel>['outsidePlateModelIds'];
   handleModelSelection: React.ComponentProps<typeof ModelManagerPanel>['onSelect'];
+  selectedBodyKeys?: React.ComponentProps<typeof ModelManagerPanel>['selectedBodyKeys'];
+  handleSelectBody?: React.ComponentProps<typeof ModelManagerPanel>['onSelectBody'];
+  handleCloseBodyDrawer?: React.ComponentProps<typeof ModelManagerPanel>['onCloseBodyDrawer'];
   handleModelRangeSelection: React.ComponentProps<typeof ModelManagerPanel>['onSelectRange'];
   handleGroupSelection: React.ComponentProps<typeof ModelManagerPanel>['onSelectGroup'];
   handleGroupSelectedModels: React.ComponentProps<typeof ModelManagerPanel>['onGroupModels'];
@@ -50,6 +54,8 @@ export type PreparePanelStackProps = {
   ensurePendingTransformHistoryForActiveModel: (operation: 'move' | 'rotate' | 'scale') => void;
   requestDestructiveTransformSupportDeletion: (operationLabel: string) => boolean;
   handleRotationComplete: () => void;
+  /** Whether every selected model stands clear of the plate. */
+  autoLift: boolean;
   handleAutoLiftChange: (enabled: boolean) => void;
   selectionPositionOrigin: React.ComponentProps<typeof TransformControls>['position'];
   handlePositionSelectedModels: (x: number, y: number, z: number) => void;
@@ -81,6 +87,9 @@ export function PreparePanelStack({
   organicCut,
   outsidePlateModelIds,
   handleModelSelection,
+  selectedBodyKeys,
+  handleSelectBody,
+  handleCloseBodyDrawer,
   handleModelRangeSelection,
   handleGroupSelection,
   handleGroupSelectedModels,
@@ -102,6 +111,7 @@ export function PreparePanelStack({
   ensurePendingTransformHistoryForActiveModel,
   requestDestructiveTransformSupportDeletion,
   handleRotationComplete,
+  autoLift,
   handleAutoLiftChange,
   selectionPositionOrigin,
   handlePositionSelectedModels,
@@ -123,7 +133,7 @@ export function PreparePanelStack({
   arrangeSpacingMm,
   setArrangeSpacingMm,
 }: PreparePanelStackProps) {
-  // Invoked inline by Home (not as <JSX/>) so FloatingPanelStack can flatten these keyed panels as direct children for its layout-profile positioning. 'use no memo' keeps React Compiler from injecting a useMemoCache hook (the conditional inline call must stay hook-free).
+  // Called by FloatingPanelStack while it flattens its children (see registerPanelStack), not rendered as a component. 'use no memo' keeps React Compiler from injecting a useMemoCache hook: the call must stay hook-free.
   'use no memo';
   const {
     arrangePrecisionMode,
@@ -187,6 +197,9 @@ export function PreparePanelStack({
         scene={scene}
         outsidePlateModelIds={outsidePlateModelIds}
         handleModelSelection={handleModelSelection}
+        selectedBodyKeys={selectedBodyKeys}
+        handleSelectBody={handleSelectBody}
+        handleCloseBodyDrawer={handleCloseBodyDrawer}
         handleModelRangeSelection={handleModelRangeSelection}
         handleGroupSelection={handleGroupSelection}
         handleGroupSelectedModels={handleGroupSelectedModels}
@@ -245,33 +258,15 @@ export function PreparePanelStack({
             : transformMgr.transformHook.resetRotation}
           onRotationComplete={isMultiSelection ? handleSelectionTransformCommit : handleRotationComplete}
           scale={transformMgr.transform.scale}
-          onScaleChange={isMultiSelection ? handleScaleSelectedModels : (x, y, z) => {
-            const current = transformMgr.transform.scale;
-            const EPS = 1e-6;
-            const hasDestructiveScale = Math.abs(x - current.x) > EPS
-              || Math.abs(y - current.y) > EPS
-              || Math.abs(z - current.z) > EPS;
-
-            if (hasDestructiveScale) {
-              ensurePendingTransformHistoryForActiveModel('scale');
-            }
-
-            if (hasDestructiveScale) {
-              const proceed = requestDestructiveTransformSupportDeletion('Scale XYZ');
-              if (!proceed) return;
-            }
-
-            transformMgr.transformHook.setScale(x, y, z);
-          }}
-          onResetScale={isMultiSelection
-            ? () => handleResetSelectedModels('scale')
-            : transformMgr.transformHook.resetScale}
+          onScaleChange={handleScaleSelectedModels}
+          onResetScale={() => handleResetSelectedModels('scale')}
+          onScaleCommit={handleSelectionTransformCommit}
           uniformScaling={uniformScaling}
           onUniformScalingChange={setUniformScaling}
           localSpace={localTransformSpace}
           onLocalSpaceChange={setLocalTransformSpace}
           modelBBox={scene.geom.bbox}
-          autoLift={transformMgr.autoLift}
+          autoLift={autoLift}
           onAutoLiftChange={handleAutoLiftChange}
           liftDistance={transformMgr.liftDistance}
           onLiftDistanceChange={transformMgr.setLiftDistance}
@@ -397,3 +392,5 @@ export function PreparePanelStack({
     </>
   );
 }
+
+registerPanelStack(PreparePanelStack);

@@ -11,6 +11,12 @@ commit. It is not a nightly, it is not on a schedule, and it is not wired to
 the auto-updater — see [Releases and channels](releases.md) for how real
 releases work.
 
+Previews are built with the `devtools` Cargo feature (`src-tauri/Cargo.toml`,
+enabled only in `.github/workflows/build-preview.yml`), so a tester can
+right-click the window and choose **Inspect Element** to read the webview
+console. On macOS this works below 13.3 too, through a private WebKit
+preference. Releases are built without it.
+
 ### On a pull request from this repository
 
 Comment `/preview` on the pull request:
@@ -30,9 +36,9 @@ Remove the label to stop.
 
 The reason is worth understanding rather than working around: a preview build
 runs the branch's own code — `npm ci` lifecycle scripts, `build.rs` scripts,
-the whole toolchain — in a job that holds the Apple Developer ID certificate,
-the app-specific password and the updater signing key. Building a branch is
-running its code with those secrets in reach.
+the whole toolchain — in jobs that hold the updater signing key, the Apple
+Developer ID certificate and an Azure Artifact Signing login. Building a branch
+is running its code with those secrets in reach.
 
 Once you have **read the diff**, run:
 
@@ -48,16 +54,15 @@ check afterwards what was actually built.
 
 Preview branches are deleted automatically once their pull request closes.
 
-!!! warning "If you are not sure, ask"
-
-    If you feel pressured to create a preview, and/or you are not sure if an
-    external PR's code is safe, please ask a senior member of the dev team
-    before risking our keys.
-
-    Nobody will mind the delay. A contributor waiting an extra day for a test
-    build costs us nothing; a signing certificate used to sign someone else's
-    malware costs us the certificate, every release ever signed with it, and
-    the trust of everyone running DragonFruit on macOS.
+> [!WARNING]
+> **If you are not sure, ask.** If you feel pressured to create a preview, and/or you are not sure if an
+> external PR's code is safe, please ask a senior member of the dev team
+> before risking our keys.
+>
+> Nobody will mind the delay. A contributor waiting an extra day for a test
+> build costs us nothing; a signing certificate used to sign someone else's
+> malware costs us the certificate, every release ever signed with it, and
+> the trust of everyone running DragonFruit on macOS.
 
 ### What to look for in an external diff
 
@@ -100,11 +105,40 @@ it by hand. Keep that in mind when merging.
 GitHub does not give repository secrets to a workflow triggered by a
 `pull_request` event from a fork. That is deliberate on GitHub's part and we
 rely on it: the macOS check that runs on every pull request builds fork code
-with no certificate and no keys, falls back to ad-hoc signing, and proves the
-app compiles. Nothing more.
+with no keys and proves the app compiles. Nothing more.
 
-That is also why a fork's check build produces a bundle macOS will refuse to
-open without going through **System Settings → Privacy & Security → Open
-Anyway**. It is unsigned on purpose. If a contributor needs something a tester
-can actually run, that is what `/create-preview-external` is for — after
-someone has read the code.
+## What gets signed
+
+| Build | Workflow | macOS | Windows |
+|---|---|---|---|
+| Pull request check (this repo or a fork) | `pr-check-build.yml` | ad-hoc, not notarized | not built |
+| `/preview` and `/create-preview-external` | `build-preview.yml` | Developer ID, notarized | Azure Artifact Signing |
+| Release and pre-release | `release.yml` | Developer ID, notarized | Azure Artifact Signing |
+
+Apple throttles a team that signs and notarizes too often, and the check runs
+on every push to every pull request, so the check never signs (#980). It
+rewrites the identity in `src-tauri/tauri.macos.conf.json` to `-` before
+building. The rewrite is inlined in the workflow rather than kept in a helper
+script: a `pull_request` run takes its workflow from the base branch but checks
+out the pull request head, so a branch that predates a helper would fail on a
+missing module before it compiled anything.
+
+Ad-hoc rather than unsigned: Tauri skips signing altogether when no identity is
+configured, and an unsigned `.app` does not launch on Apple Silicon. Ad-hoc
+keeps the bundle loadable on the machine that built it, but a downloaded one
+fails Gatekeeper. The check publishes no DMG for that reason; previews build
+their own, signed.
+
+Every preview signs and notarizes once per platform, and so does every push to
+a pull request carrying the `preview-build` label. Remove the label when you no
+longer need a rebuild on each push.
+
+The Windows preview logs in to Azure with the run's OIDC token, whose subject
+is the ref the preview was dispatched on: the pull request's base branch. The
+federated credential trusts `dev` and `main` (see
+[Releases and channels](releases.md)), so a preview of a pull request stacked
+on another feature branch fails at the Azure login. Retarget it to `dev`, or
+dispatch `build-preview` by hand from `dev`.
+
+A branch that predates the Windows signing overlay (#966) fails the preview
+with a message asking to merge `dev` in.

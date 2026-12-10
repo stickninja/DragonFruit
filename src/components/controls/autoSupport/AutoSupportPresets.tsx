@@ -88,6 +88,7 @@ import {
 } from '@/features/slicing/tauri/nativeSlicerBridge';
 import { sizingTierName, useSupportStudioPresets } from './AutoSupportSizingTierField';
 import { NO_ACTIVE_PRESET_LABEL } from '@/supports/Settings/autoSupportPresetMessages';
+import { attemptAsync } from '@/utils/compilerControlFlow';
 
 type Translate = (descriptor: MessageDescriptor) => string;
 
@@ -303,16 +304,17 @@ export function AutoSupportPresetSelector({ draft, setDraft }: AutoSupportPreset
   };
 
   const importFromNativeDialog = async () => {
-    try {
+    const attempted = await attemptAsync(async () => {
       const picked = await pickOpenFilesWithNativeDialog('bundle', false);
       const sourcePath = picked[0]?.path?.trim();
       if (!sourcePath) return;
       applyImportedText(new TextDecoder().decode(await readPrintArtifactBytesFromPath(sourcePath)));
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      if (message.toLowerCase().includes('cancel')) return;
-      setErrorMessage(message);
-    }
+    });
+    if (attempted.ok) return attempted.value;
+    const error = attempted.error;
+    const message = error instanceof Error ? error.message : String(error);
+    if (message.toLowerCase().includes('cancel')) return;
+    setErrorMessage(message);
   };
 
   const confirmNameDialog = () => {
@@ -450,7 +452,7 @@ export function AutoSupportPresetSelector({ draft, setDraft }: AutoSupportPreset
 
       <StructuredDialogModal
         open={nameDialog != null}
-        ariaLabel={nameDialog?.mode === 'create' ? _(msg`Create preset`) : _(msg`Rename preset`)}
+        ariaLabel={nameDialog?.mode === 'create' ? _(msg`Create preset`) : _(msg`Rename Preset`)}
         title={nameDialog?.mode === 'create' ? _(msg`New Preset`) : _(msg`Rename Preset`)}
         subtitle={nameDialog?.mode === 'create'
           ? _(msg`The current settings are saved under this name, and it becomes the selected preset.`)
@@ -676,7 +678,7 @@ export function AutoSupportSettingsFooterActions({
                 background: 'color-mix(in srgb, var(--danger), var(--surface-1) 88%)',
                 color: 'var(--danger)',
               }}
-              title={_(msg`Delete the preset`)}
+              title={_(msg`Delete preset`)}
             >
               {_(msg`Delete`)}
             </Button>

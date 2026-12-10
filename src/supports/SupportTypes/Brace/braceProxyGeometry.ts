@@ -1,6 +1,10 @@
 import { resolveBraceEndpointDiameters } from './braceDiameters';
 import { registerSupportProxyGeometry } from '../../proxyGeometry/seam';
 import { braceBezierToBatchedShaft } from '../../Curves/batchedBezierShaft';
+<<<<<<< HEAD
+=======
+import { braceSpanDiameters } from './braceSpanDiameters';
+>>>>>>> 968a73d9
 import { knotHostId, spanKnotHostType } from '../../supportTypeRegistry';
 import type { Brace } from '../../types';
 
@@ -16,7 +20,12 @@ registerSupportProxyGeometry<Brace>('brace', (brace, ctx) => {
   const endKnot = ctx.state.knots[brace.endKnotId];
   if (!startKnot || !endKnot) return;
 
+<<<<<<< HEAD
   const { startDiameter: startHostDiameter, endDiameter: endHostDiameter } = resolveBraceEndpointDiameters(brace, startKnot, endKnot);
+=======
+  const { startDiameterMm: startHostDiameter, endDiameterMm: endHostDiameter } =
+    braceSpanDiameters(brace, startKnot, endKnot);
+>>>>>>> 968a73d9
 
   const braceDiameter = (startHostDiameter + endHostDiameter) * 0.5;
 
@@ -41,6 +50,7 @@ registerSupportProxyGeometry<Brace>('brace', (brace, ctx) => {
     modelId: brace.modelId,
     start: startKnot.pos,
     end: endKnot.pos,
-    diameter: braceDiameter,
+    diameter: startHostDiameter,
+    diameterEnd: endHostDiameter,
   });
 }, { skipInInteriorView: true });

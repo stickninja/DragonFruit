@@ -1,4 +1,4 @@
-name: Deploy Docs (MkDocs)
+name: Deploy Site
 
 on:
   workflow_dispatch:
@@ -7,9 +7,10 @@ on:
       - main
     paths:
       - docs/**
-      - mkdocs.yml
+      - website/**
+      - scripts/materialize-doc-placeholder-assets.mjs
+      - scripts/prepare-docs-versions.mjs
       - .github/workflows/docs-pages.yml
-      - docs/requirements.txt
   workflow_run:
     workflows:
       - Release
@@ -48,15 +49,16 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Setup Python
-        uses: actions/setup-python@v6
+      - name: Setup Node
+        uses: actions/setup-node@v6
         with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: docs/requirements.txt
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: website/package-lock.json
 
-      - name: Install docs dependencies
-        run: pip install -r docs/requirements.txt
+      - name: Install site dependencies
+        working-directory: website
+        run: npm ci
 
       - name: Materialize placeholder docs assets
         run: node scripts/materialize-doc-placeholder-assets.mjs
@@ -65,8 +67,25 @@ jobs:
         id: pages
         uses: actions/configure-pages@v6
 
-      - name: Build docs site
-        run: mkdocs build --strict --site-dir site
+      # `main` is the default documentation even when this build runs from `dev`.
+      # The script exports both refs into website/.docs-versions/; add more refs
+      # to DOCS_VERSIONS when they need a switcher entry.
+      - name: Prepare documentation versions
+        run: node scripts/prepare-docs-versions.mjs
+        env:
+          DOCS_VERSIONS: main,dev
+          DOCS_DEFAULT: main
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # One build owns the landing page at the root and the documentation under
+      # `/docs/`. See docs/dev/site-and-landing.md.
+      - name: Build site
+        working-directory: website
+        run: npm run build
+        env:
+          # Raises the GitHub API rate limit for the page that lists branch
+          # previews. Build-time only: it never reaches the browser bundle.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Inject updater JSONs into site
         uses: actions/github-script@v9
@@ -182,14 +201,14 @@ jobs:
 
             for (const result of results) {
               validateUpdaterFeed(result.name, result.content);
-              fs.writeFileSync(`site/${result.name}`, result.content);
-              core.info(`Wrote site/${result.name}`);
+              fs.writeFileSync(`website/dist/${result.name}`, result.content);
+              core.info(`Wrote website/dist/${result.name}`);
             }
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          path: site
+          path: website/dist
 
       - name: Deploy to GitHub Pages
         id: deployment

@@ -13,10 +13,15 @@ Install the following before building:
 - **Rust toolchain** 1.97.0 via `rustup`, matching `rust-toolchain.toml`. On Windows, install the MSVC target, Visual Studio C++ Build Tools, a Windows SDK, and CMake.
 - **Platform-specific Tauri system dependencies**
 
+<<<<<<< HEAD
 On Windows, run the build from a normal user terminal with Node, Rust, and the Visual Studio C++ environment on that terminal's `PATH`.
 
 !!! tip
       If desktop build steps fail early, the most common cause is missing Tauri system dependencies on your OS.
+=======
+> [!TIP]
+> If desktop build steps fail early, the most common cause is missing Tauri system dependencies on your OS.
+>>>>>>> 968a73d9
 
 ## 1) Clone the repository
 

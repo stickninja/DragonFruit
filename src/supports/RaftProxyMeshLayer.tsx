@@ -1,14 +1,17 @@
 import React from 'react';
 import * as THREE from 'three';
+import { getSceneClipPlanes } from '@/features/slicing/sceneClipStore';
 import { useSyncExternalStore } from 'react';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { usePicking } from '@/components/picking';
 import { subscribe, getSnapshot } from './state';
 import { getRaftSettings, subscribeToRaftStore } from './Rafts/Crenelated/RaftState';
 import type { RaftSettings } from './Rafts/Crenelated/RaftTypes';
+import type { SupportState } from './types';
 import { buildSolidRaftPreviewMeshes } from './Settings/AnatomyPreview/PreviewTypes/Raft/buildSolidRaftPreviewMeshes';
 import { buildLineRaftPreviewMeshes } from './Settings/AnatomyPreview/PreviewTypes/Raft/buildLineRaftPreviewMeshes';
 import { MARQUEE_CANDIDATE_TINT_FACTOR } from '@/utils/marqueeCandidateTint';
+import { supportAnswersPointer, SCENERY_DIM } from '@/features/scene/plates/plateInteractivity';
 import {
   collectRaftBaseCirclesByModel,
   fromRaftModelKey,
@@ -22,8 +25,6 @@ import { raftBandTopMm } from './Rafts/Crenelated/geometry/computeRaftFootprint'
 import type { PolygonWithHoles } from './Rafts/Crenelated/geometry/polygonSet2d';
 
 interface RaftProxyMeshLayerProps {
-  clipLower?: number | null;
-  clipUpper?: number | null;
   activeModelId?: string | null;
   selectedModelIds?: string[];
   hoverModelId?: string | null;
@@ -39,6 +40,12 @@ interface RaftProxyMeshLayerProps {
    *  start (model + screen coords). The scene owns the drag. */
   onModelPointerDragStart?: (modelId: string, clientX: number, clientY: number) => void;
   enablePointerSelection?: boolean;
+  /**
+   * Models on another bed. Their raft is drawn dimmed and answers no pointer — the same
+   * rule the model and its supports follow, so a bed nobody is working on is one piece of
+   * scenery rather than a dim model on a bright raft.
+   */
+  pointerSceneryModelIds?: ReadonlySet<string>;
   colorized?: boolean;
   hoverized?: boolean;
   navigationLodActive?: boolean;
@@ -89,6 +96,100 @@ type RaftProxyCacheEntry = {
 };
 
 let raftProxyCache: RaftProxyCacheEntry | null = null;
+
+/**
+ * The raft proxy geometry of every model, rebuilt only when the footprint's collections,
+ * the raft settings or the clearance change. The last build is shared across mounts.
+ */
+function raftProxyGeometries(
+  supportState: SupportState,
+  raft: RaftSettings,
+  raftSignature: string,
+  clearance: readonly PolygonWithHoles[],
+  footprintSourceRefs: readonly unknown[],
+): Map<string, CachedRaftGeometry> {
+  if (
+    raftProxyCache
+    && sameRaftFootprintSource(raftProxyCache.footprintSourceRefs, footprintSourceRefs)
+    && raftProxyCache.raftSignature === raftSignature
+    && raftProxyCache.clearance === clearance
+  ) {
+    return raftProxyCache.geometriesByModel;
+  }
+
+  const rootCirclesByModel = collectRaftBaseCirclesByModel(supportState, {
+    fallbackModelKey: RAFT_UNASSIGNED_MODEL_KEY,
+  });
+  const next = new Map<string, CachedRaftGeometry>();
+
+  if (raft.bottomMode === 'solid') {
+    for (const [modelKey, circles] of rootCirclesByModel.entries()) {
+      const solid = buildSolidRaftPreviewMeshes({
+        circles,
+        raftSettings: raft,
+        baseColor: RAFT_BASE_COLOR,
+        wallColor: RAFT_BASE_COLOR,
+        clearance,
+      });
+      if (!solid) continue;
+
+      next.set(modelKey, {
+        kind: 'solid',
+        bottomGeometry: withBoundsTree((solid.baseMesh.geometry as THREE.BufferGeometry).clone()),
+        wallGeometry: solid.wallMesh
+          ? withBoundsTree((solid.wallMesh.geometry as THREE.BufferGeometry).clone())
+          : null,
+      });
+
+      disposeGeneratedMeshes([
+        solid.baseMesh,
+        ...(solid.wallMesh ? [solid.wallMesh] : []),
+      ]);
+    }
+  } else if (raft.bottomMode === 'line') {
+    for (const [modelKey, circles] of rootCirclesByModel.entries()) {
+      const line = buildLineRaftPreviewMeshes({
+        circles,
+        raftSettings: raft,
+        beamColor: RAFT_BASE_COLOR,
+        wallColor: RAFT_BASE_COLOR,
+        clearance,
+      });
+      if (!line) continue;
+
+      const mergedBottomGeometry = mergeGeometryParts([
+        ...line.beamMeshes.map((mesh) => mesh.geometry as THREE.BufferGeometry),
+        line.borderMesh ? (line.borderMesh.geometry as THREE.BufferGeometry) : null,
+      ]);
+      const bottomGeometry = mergedBottomGeometry ? withBoundsTree(mergedBottomGeometry) : null;
+
+      const wallGeometry = line.wallMesh
+        ? withBoundsTree((line.wallMesh.geometry as THREE.BufferGeometry).clone())
+        : null;
+
+      next.set(modelKey, {
+        kind: 'line',
+        bottomGeometry,
+        wallGeometry,
+      });
+
+      disposeGeneratedMeshes([
+        ...line.beamMeshes,
+        line.borderMesh,
+        line.wallMesh,
+      ]);
+    }
+  }
+
+  raftProxyCache = {
+    footprintSourceRefs,
+    raftSignature,
+    clearance,
+    geometriesByModel: next,
+  };
+
+  return next;
+}
 
 /**
  * The last clearance, and the model footprints it was built from.
@@ -240,9 +341,12 @@ function disposeGeneratedMeshes(meshes: Array<THREE.Mesh | null | undefined>) {
   }
 }
 
+/** A raft colour taken down to scenery: the model, its supports and its raft dim together. */
+function dimForScenery(color: string, scenery: boolean): string {
+  return scenery ? new THREE.Color(color).multiplyScalar(SCENERY_DIM).getStyle() : color;
+}
+
 export function RaftProxyMeshLayer({
-  clipLower,
-  clipUpper,
   activeModelId = null,
   selectedModelIds = [],
   hoverModelId = null,
@@ -255,6 +359,7 @@ export function RaftProxyMeshLayer({
   onModelPointerSelect,
   onModelPointerDragStart,
   enablePointerSelection = true,
+  pointerSceneryModelIds,
   colorized = true,
   hoverized = false,
   navigationLodActive = false,
@@ -278,12 +383,9 @@ export function RaftProxyMeshLayer({
     [excludeModelIds],
   );
 
-  const clippingPlanes = React.useMemo(() => {
-    const planes: THREE.Plane[] = [];
-    if (clipLower != null) planes.push(new THREE.Plane(new THREE.Vector3(0, 0, 1), -clipLower));
-    if (clipUpper != null) planes.push(new THREE.Plane(new THREE.Vector3(0, 0, -1), clipUpper));
-    return planes.length > 0 ? planes : null;
-  }, [clipLower, clipUpper]);
+  // The scene's two shared planes: stable identity and length, so a scrub moves
+  // their constants without recompiling a material.
+  const clippingPlanes = getSceneClipPlanes();
 
   const effectiveHoverModelId = passive ? null : hoverModelId;
   const marqueeCandidateModelIdSet = React.useMemo(
@@ -300,89 +402,10 @@ export function RaftProxyMeshLayer({
     [plateClearanceTargets, raft],
   );
 
-  const geometriesByModel = React.useMemo(() => {
-    if (
-      raftProxyCache
-      && sameRaftFootprintSource(raftProxyCache.footprintSourceRefs, footprintSourceRefs)
-      && raftProxyCache.raftSignature === raftSignature
-      && raftProxyCache.clearance === clearance
-    ) {
-      return raftProxyCache.geometriesByModel;
-    }
-
-    const rootCirclesByModel = collectRaftBaseCirclesByModel(supportState, {
-      fallbackModelKey: RAFT_UNASSIGNED_MODEL_KEY,
-    });
-    const next = new Map<string, CachedRaftGeometry>();
-
-    if (raft.bottomMode === 'solid') {
-      for (const [modelKey, circles] of rootCirclesByModel.entries()) {
-        const solid = buildSolidRaftPreviewMeshes({
-          circles,
-          raftSettings: raft,
-          baseColor: RAFT_BASE_COLOR,
-          wallColor: RAFT_BASE_COLOR,
-          clearance,
-        });
-        if (!solid) continue;
-
-        next.set(modelKey, {
-          kind: 'solid',
-          bottomGeometry: withBoundsTree((solid.baseMesh.geometry as THREE.BufferGeometry).clone()),
-          wallGeometry: solid.wallMesh
-            ? withBoundsTree((solid.wallMesh.geometry as THREE.BufferGeometry).clone())
-            : null,
-        });
-
-        disposeGeneratedMeshes([
-          solid.baseMesh,
-          ...(solid.wallMesh ? [solid.wallMesh] : []),
-        ]);
-      }
-    } else if (raft.bottomMode === 'line') {
-      for (const [modelKey, circles] of rootCirclesByModel.entries()) {
-        const line = buildLineRaftPreviewMeshes({
-          circles,
-          raftSettings: raft,
-          beamColor: RAFT_BASE_COLOR,
-          wallColor: RAFT_BASE_COLOR,
-          clearance,
-        });
-        if (!line) continue;
-
-        const mergedBottomGeometry = mergeGeometryParts([
-          ...line.beamMeshes.map((mesh) => mesh.geometry as THREE.BufferGeometry),
-          line.borderMesh ? (line.borderMesh.geometry as THREE.BufferGeometry) : null,
-        ]);
-        const bottomGeometry = mergedBottomGeometry ? withBoundsTree(mergedBottomGeometry) : null;
-
-        const wallGeometry = line.wallMesh
-          ? withBoundsTree((line.wallMesh.geometry as THREE.BufferGeometry).clone())
-          : null;
-
-        next.set(modelKey, {
-          kind: 'line',
-          bottomGeometry,
-          wallGeometry,
-        });
-
-        disposeGeneratedMeshes([
-          ...line.beamMeshes,
-          line.borderMesh,
-          line.wallMesh,
-        ]);
-      }
-    }
-
-    raftProxyCache = {
-      footprintSourceRefs,
-      raftSignature,
-      clearance,
-      geometriesByModel: next,
-    };
-
-    return next;
-  }, [clearance, raft, raftSignature, supportState, footprintSourceRefs]);
+  const geometriesByModel = React.useMemo(
+    () => raftProxyGeometries(supportState, raft, raftSignature, clearance, footprintSourceRefs),
+    [clearance, raft, raftSignature, supportState, footprintSourceRefs],
+  );
 
   const visibleEntries = React.useMemo<VisibleRaftEntry[]>(() => {
     const entries: VisibleRaftEntry[] = [];
@@ -406,6 +429,7 @@ export function RaftProxyMeshLayer({
       if (modelId && excludedModelIdSet.has(modelId)) return;
 
       const tintStrength = resolveTintStrength(modelId ?? null);
+      const scenery = !supportAnswersPointer(modelId, pointerSceneryModelIds);
       const bottomTintColor = geometry.kind === 'line' ? LINE_BOTTOM_TINT_COLOR : SOLID_BOTTOM_TINT_COLOR;
 
       entries.push({
@@ -414,8 +438,8 @@ export function RaftProxyMeshLayer({
         kind: geometry.kind,
         bottomGeometry: geometry.bottomGeometry,
         wallGeometry: geometry.wallGeometry,
-        bottomColor: blendColor(RAFT_BASE_COLOR, bottomTintColor, tintStrength),
-        wallColor: blendColor(RAFT_BASE_COLOR, WALL_TINT_COLOR, tintStrength),
+        bottomColor: dimForScenery(blendColor(RAFT_BASE_COLOR, bottomTintColor, tintStrength), scenery),
+        wallColor: dimForScenery(blendColor(RAFT_BASE_COLOR, WALL_TINT_COLOR, tintStrength), scenery),
       });
     };
 
@@ -441,6 +465,7 @@ export function RaftProxyMeshLayer({
     marqueeCandidateModelIdSet,
     modelFilterId,
     selectedModelIdSet,
+    pointerSceneryModelIds,
   ]);
 
   const raftOpacity = Math.max(0.05, Math.min(1, ghostOpacity));
@@ -544,17 +569,20 @@ export function RaftProxyMeshLayer({
   }
 
   return (
-    <group>
-      {visibleEntries.map((entry) => (
+    <group userData={{ dfPerfGroup: 'rafts' }}>
+      {visibleEntries.map((entry) => {
+        const entryPointerEnabled = pointerEnabled
+          && supportAnswersPointer(entry.modelId, pointerSceneryModelIds);
+        return (
         <group key={`raft-proxy:${entry.modelKey}`}>
           {entry.bottomGeometry && (
             <mesh
               geometry={entry.bottomGeometry}
               renderOrder={ghostRenderOrder}
-              onClick={pointerEnabled ? (event) => handleClick(event, entry.modelId) : undefined}
-              onPointerDown={pointerEnabled && onModelPointerDragStart ? (event) => handlePointerDown(event, entry.modelId) : undefined}
-              onPointerMove={pointerEnabled ? (event) => handlePointerMove(event, entry.modelId) : undefined}
-              onPointerOut={pointerEnabled ? handlePointerOut : undefined}
+              onClick={entryPointerEnabled ? (event) => handleClick(event, entry.modelId) : undefined}
+              onPointerDown={entryPointerEnabled && onModelPointerDragStart ? (event) => handlePointerDown(event, entry.modelId) : undefined}
+              onPointerMove={entryPointerEnabled ? (event) => handlePointerMove(event, entry.modelId) : undefined}
+              onPointerOut={entryPointerEnabled ? handlePointerOut : undefined}
             >
               <meshStandardMaterial
                 color={entry.bottomColor}
@@ -574,10 +602,10 @@ export function RaftProxyMeshLayer({
             <mesh
               geometry={entry.wallGeometry}
               renderOrder={ghostRenderOrder}
-              onClick={pointerEnabled ? (event) => handleClick(event, entry.modelId) : undefined}
-              onPointerDown={pointerEnabled && onModelPointerDragStart ? (event) => handlePointerDown(event, entry.modelId) : undefined}
-              onPointerMove={pointerEnabled ? (event) => handlePointerMove(event, entry.modelId) : undefined}
-              onPointerOut={pointerEnabled ? handlePointerOut : undefined}
+              onClick={entryPointerEnabled ? (event) => handleClick(event, entry.modelId) : undefined}
+              onPointerDown={entryPointerEnabled && onModelPointerDragStart ? (event) => handlePointerDown(event, entry.modelId) : undefined}
+              onPointerMove={entryPointerEnabled ? (event) => handlePointerMove(event, entry.modelId) : undefined}
+              onPointerOut={entryPointerEnabled ? handlePointerOut : undefined}
             >
               <meshStandardMaterial
                 color={entry.wallColor}
@@ -592,7 +620,8 @@ export function RaftProxyMeshLayer({
             </mesh>
           )}
         </group>
-      ))}
+        );
+      })}
     </group>
   );
 }

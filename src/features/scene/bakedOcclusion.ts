@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { invoke } from '@tauri-apps/api/core';
-import { expandGeometryToTriangleSoup } from '@/utils/tauriMeshBridge';
+import { expandGeometryToTriangleSoup, loadTauriCore } from '@/utils/tauriMeshBridge';
+import { dropNativeMeshes, openNativeMeshClient } from '@/utils/nativeMeshStore';
+import { logToNativeFile } from '@/utils/nativeLog';
 
 /**
  * Model ambient occlusion, baked per vertex by the native side and attached to
@@ -56,6 +58,34 @@ export function canBakeOcclusion(): boolean {
 }
 
 /**
+ * Whether the machine has a discrete GPU.
+ *
+ * AO is disabled without one: integrated-only machines render unoccluded rather
+ * than spending bake time. Cached for the session. A backend that predates the
+ * `ao_available` command resolves to `true`, so an older build keeps its CPU
+ * fallback instead of silently losing AO.
+ */
+let aoHardwareAvailability: Promise<boolean> | null = null;
+
+export function canBakeOcclusionAsync(): Promise<boolean> {
+  if (!canBakeOcclusion()) return Promise.resolve(false);
+  aoHardwareAvailability ??= invoke<boolean>('ao_available').catch(() => true);
+  return aoHardwareAvailability;
+}
+
+/**
+ * Geometries the hardware check skipped.
+ *
+ * The idle sweep treats "no `aBakedAo`" as "needs a bake"; without this it would
+ * re-queue every skipped geometry on every model change and re-run the check.
+ */
+const aoUnavailableGeometries = new WeakSet<THREE.BufferGeometry>();
+
+export function isOcclusionUnavailable(geometry: THREE.BufferGeometry): boolean {
+  return aoUnavailableGeometries.has(geometry);
+}
+
+/**
  * Bake one model's occlusion and return its per-vertex values, or `null` when
  * the native bake is unreachable (plain web build), the mesh has no usable
  * vertices, or the returned count does not line up with the geometry. Throws
@@ -64,9 +94,9 @@ export function canBakeOcclusion(): boolean {
  * **The soup is sent in the request body, and it is built from the very geometry
  * the values are attached to.** The obvious alternative — stage the mesh, then
  * bake from the staging buffer — is what the island scanner used to do, and it
- * is wrong for the same reason there: staging is process-wide mutable state that
- * repair, hole punching and hollowing all write, so a bake landing after one of
- * those writes computes occlusion for a *different* mesh and indexes it into
+ * was wrong for the same reason there: staging was process-wide mutable state that
+ * repair, hole punching and hollowing all wrote, so a bake landing after one of
+ * those writes computed occlusion for a *different* mesh and indexed it into
  * this one. That renders as misaligned triangles, on exactly the models that
  * happened to touch the buffer in between.
  */
@@ -74,13 +104,76 @@ export async function bakeOcclusionForGeometry(
   geometry: THREE.BufferGeometry,
 ): Promise<Float32Array | null> {
   if (!canBakeOcclusion()) return null;
+  if (!(await canBakeOcclusionAsync())) {
+    aoUnavailableGeometries.add(geometry);
+    releaseKeptMesh(geometry);
+    return null;
+  }
 
+  const positions = geometry.getAttribute('position');
+  if (!positions) {
+    releaseKeptMesh(geometry);
+    return null;
+  }
+
+  // The corner-to-vertex table this request is built from, read *now*. The bake is
+  // started before the BVH is built (see `processGeometry`), and what the values
+  // belong to is the table the soup was expanded through — not whatever the
+  // geometry carries when the values come back. Mapping against the live index was
+  // what put a shuffled occlusion field on an imported mesh: the values landed one
+  // triangle over, which reads as speckled shading. The table is captured whole, so
+  // nothing that happens to the geometry's index in between can move them.
+  const indexAtRequest = geometry.getIndex();
+  const cornerTable = indexAtRequest ? (indexAtRequest.array as Uint16Array | Uint32Array).slice() : null;
+
+  // A geometry whose mesh the loader kept is baked by naming it: forty bytes instead
+  // of the soup, and the same field (the loader's weld and this path's re-weld of the
+  // same soup were measured to produce the same vertex set and a bit-identical
+  // field). The bake takes the kept mesh whatever happens, so this is its one use. A
+  // refusal — an expired id, a geometry that moved on — falls through to the soup
+  // below, which cannot go stale. Tried first, because expanding and copying the soup
+  // is 36 bytes a triangle this path then does not use.
+  const kept = takeKeptMesh(geometry);
+  if (kept) {
+    try {
+      const byId = await invoke<ArrayBuffer | Uint8Array | number[]>(
+        'bake_vertex_occlusion',
+        { meshId: kept.meshId, expectedCorners: cornerCount(geometry) },
+        { headers: {} },
+      );
+      const fromLoader = toCornerValues(byId);
+      if (fromLoader) {
+        // The values are in the loader's mesh triangle order, which is this
+        // geometry's corner order (a range-loaded geometry is a soup; the BVH's index
+        // over one is the identity), so the mapping is the identity.
+        const values = mapCornerValuesToVertices(fromLoader, cornerCount(geometry), null);
+        if (values) {
+          const note = `[ao] baked via the loader's mesh (${kept.meshId}, ${values.length} vertices)`;
+          console.log(note);
+          void logToNativeFile('info', note);
+          return values;
+        }
+        console.warn('[ao] the kept mesh did not map onto this geometry; sending the soup');
+      }
+    } catch (error) {
+      console.warn('[ao] the loader\'s mesh was not usable for this bake; sending the soup', error);
+    }
+  }
+
+  // The soup, for a mesh the loader never had. A copy, not a view over the geometry's
+  // own buffer: the request outlives this call, and anything that touches the mesh
+  // while it is in flight would be sending the native side something other than what
+  // it is about to shade.
+  const prepared = performance.now();
   const soup = expandGeometryToTriangleSoup(geometry);
-  // A copy, not a view over the geometry's own buffer: the request outlives this
-  // call, and anything that touches the mesh while it is in flight would be
-  // sending the native side something other than what it is about to shade.
   const body = new Uint8Array(soup.byteLength);
   body.set(new Uint8Array(soup.buffer, soup.byteOffset, soup.byteLength));
+  const soupTiming =
+    `[ao] ${(soup.byteLength / 1_000_000).toFixed(1)} MB soup copied for the bake in ` +
+    `${(performance.now() - prepared).toFixed(0)}ms`;
+  console.log(soupTiming);
+  void logToNativeFile('info', soupTiming);
+
   const payload = await invoke<ArrayBuffer | Uint8Array | number[]>(
     'bake_vertex_occlusion',
     body,
@@ -91,23 +184,45 @@ export async function bakeOcclusionForGeometry(
   // 4-byte aligned, so that *is* the values; a view or a plain array is neither,
   // and one copy is what makes it viewable. The corner array is transient either
   // way, because the per-vertex attribute is built from it below.
-  let cornerValues: Float32Array;
-  if (payload instanceof ArrayBuffer && payload.byteLength % 4 === 0) {
-    cornerValues = new Float32Array(payload);
-  } else {
-    const view = payload instanceof Uint8Array ? payload : new Uint8Array(payload);
-    const copy = new Uint8Array(view.byteLength);
-    copy.set(view);
-    cornerValues = new Float32Array(copy.buffer);
+  const cornerValues = toCornerValues(payload);
+  if (!cornerValues) return null;
+
+  // A geometry whose positions were replaced while its bake was in flight (a
+  // repair landing late, a swap) would take these values onto vertices they were
+  // never computed for. Dropping them costs an unoccluded model until the idle
+  // sweep re-bakes it, against the geometry that will actually be drawn.
+  if (geometry.getAttribute('position') !== positions) {
+    console.warn('[ao] geometry changed while its bake was in flight; dropping the values');
+    return null;
   }
 
-  const values = mapCornerValuesToVertices(cornerValues, geometry);
+  // An indexed geometry whose table moved under the request is the case the
+  // snapshot exists for, and it is worth saying out loud: it is the only signal
+  // that the ordering here is load-bearing. Sampled rather than compared whole —
+  // a reorder shows up in any window of the table, and this runs per model.
+  if (indexAtRequest) {
+    const live = geometry.getIndex();
+    const table = cornerTable!;
+    const moved = !live
+      || live.array.length !== table.length
+      || live.array[0] !== table[0]
+      || live.array[8] !== table[8]
+      || live.array[live.array.length - 1] !== table[table.length - 1];
+    if (moved) {
+      console.warn(
+        '[ao] the geometry was re-indexed while its bake was in flight; the values are mapped ' +
+        'through the table the soup was sent through',
+      );
+    }
+  }
+
+  const values = mapCornerValuesToVertices(cornerValues, positions.count, cornerTable);
   if (!values) {
     console.warn(
       '[ao] bake does not map onto this geometry:',
       `${cornerValues.length} corner values,`,
-      `${geometry.getAttribute('position')?.count ?? 0} vertices,`,
-      geometry.getIndex() ? 'indexed' : 'soup',
+      `${positions.count} vertices,`,
+      cornerTable ? 'indexed when sent' : 'soup when sent',
     );
     return null;
   }
@@ -118,35 +233,39 @@ export async function bakeOcclusionForGeometry(
  * Turn the bake's per-corner values into a per-*vertex* attribute, or `null` when
  * the two do not describe the same mesh.
  *
- * The bake returns one value per triangle corner, in the order the soup was
- * sent. A non-indexed geometry *is* that soup, so the mapping is the identity. An
- * indexed geometry is not: the index buffer is the corner order, and slot `s` of
- * it draws `cornerValues[s]` at vertex `index.getX(s)`. Reading it the other way
- * round — `values[vertex] = cornerValues[index.getX(vertex)]` — silently assumes
- * the buffer is its own inverse, which is true only for an identity index. On a
- * welded mesh it hands nearly every vertex a neighbouring vertex's occlusion,
- * which renders as a mosaic of triangles and looks exactly like broken shading.
+ * The bake returns one value per triangle corner, in the order the soup was sent.
+ * A non-indexed geometry *is* that soup, so its corners are its vertices and the
+ * mapping is the identity. An indexed one is not: the table handed in is the
+ * corner order the soup was expanded through — slot `s` of it holds value
+ * `cornerValues[s]` at vertex `table[s]`. Reading it the other way round —
+ * `values[vertex] = cornerValues[table[vertex]]` — silently assumes the table is
+ * its own inverse, which is true only for an identity index; on a welded mesh it
+ * hands nearly every vertex a neighbouring vertex's occlusion, which renders as a
+ * mosaic of triangles and looks exactly like broken shading.
+ *
+ * The table is a parameter rather than `geometry.getIndex()` for the same reason:
+ * the geometry can be re-indexed while a bake is in flight (three-mesh-bvh's
+ * build reorders a soup's index), and what the values belong to is the table the
+ * soup was expanded through, not whatever the geometry carries afterwards.
  */
 export function mapCornerValuesToVertices(
   cornerValues: Float32Array,
-  geometry: THREE.BufferGeometry,
+  positionCount: number,
+  cornerTable: ArrayLike<number> | null,
 ): Float32Array | null {
-  const positionCount = geometry.getAttribute('position')?.count ?? 0;
   if (positionCount === 0) return null;
 
-  const index = geometry.getIndex();
-  if (!index) {
+  if (!cornerTable) {
     return cornerValues.length === positionCount ? cornerValues : null;
   }
 
-  const array = index.array as ArrayLike<number>;
-  if (array.length !== cornerValues.length) return null;
+  if (cornerTable.length !== cornerValues.length) return null;
 
   // Unreferenced vertices keep "open sky"; a baked mesh has none, but a
   // half-built attribute shades as black rather than as a bug if one appears.
   const values = new Float32Array(positionCount).fill(1);
-  for (let slot = 0; slot < array.length; slot += 1) {
-    values[array[slot]] = cornerValues[slot];
+  for (let slot = 0; slot < cornerTable.length; slot += 1) {
+    values[cornerTable[slot]] = cornerValues[slot];
   }
   return values;
 }
@@ -174,14 +293,140 @@ export function setBakedOcclusionIntensity(intensity: number): void {
  *
  * Returns whether an attribute was attached.
  */
+/**
+ * A mesh the *loader* kept in the native mesh store, which the bake can name instead of
+ * being sent the soup back.
+ *
+ * `positions` is the point of the record: a geometry whose position array is no longer
+ * the one the loader produced is a different mesh — a repair installs a new attribute,
+ * a swap is a new geometry, a clone copies the arrays, and a smoothing pass that writes
+ * in place replaces the attribute too — so the kept mesh must not be used for it. The
+ * native side checks the corner count as well, and the caller falls back to sending the
+ * soup when either disagrees.
+ */
+type KeptMesh = { meshId: string; positions: ArrayLike<number> };
+const keptMeshes = new WeakMap<THREE.BufferGeometry, KeptMesh>();
+
+/**
+ * The native mesh store client a loader should keep a model's mesh for, or `undefined`
+ * when no bake will follow: the web build, a machine without a discrete GPU, or the
+ * Ambient Occlusion slider at zero. Pass it to `load_mesh_range` or `refine_mesh_soup`;
+ * a mesh kept with no bake to take it would sit in the store until the page reloads.
+ */
+export async function bakeClientForLoad(): Promise<string | undefined> {
+  if (!canBakeOcclusion() || !(currentIntensity > 0)) return undefined;
+  try {
+    if (!(await canBakeOcclusionAsync())) return undefined;
+    const core = await loadTauriCore();
+    return core ? await openNativeMeshClient(core) : undefined;
+  } catch (error) {
+    console.warn('[ao] no store client for the loader to keep the mesh for', error);
+    return undefined;
+  }
+}
+
+/**
+ * Record that `geometry` still holds the mesh the loader kept under `meshId`, as the
+ * loader produced it.
+ *
+ * Call this in the loader, immediately after the soup is assembled and *before* any
+ * prep pass runs. The kept mesh is in the loader's triangle order; a classify, repair
+ * or refine pass replaces the position attribute with the reordered soup, so recording
+ * afterwards would sign off on the new order and the bake would index the loader's
+ * order into it — a field that lands one triangle over, which reads as speckle.
+ * Recorded here, the array the guard compares is the loader's own and the reorder
+ * invalidates the record by itself.
+ *
+ * A translate (the centering in prep) mutates the array in place and correctly keeps
+ * the record: occlusion does not change when the whole mesh moves.
+ */
+export function rememberKeptMesh(geometry: THREE.BufferGeometry, meshId: string): void {
+  const position = geometry.getAttribute('position');
+  if (!position) {
+    dropKeptMeshId(meshId);
+    return;
+  }
+  keptMeshes.set(geometry, { meshId, positions: position.array });
+}
+
+/**
+ * The kept mesh `geometry` can be baked with, or null when it must be sent as a soup.
+ *
+ * Exported for its test: the identity check is the whole guard, and it is the one
+ * thing that must not regress (a stale record means a field computed for a mesh that
+ * is no longer there).
+ */
+export function keptMeshForGeometry(geometry: THREE.BufferGeometry): KeptMesh | null {
+  const entry = keptMeshes.get(geometry);
+  if (!entry) return null;
+  const position = geometry.getAttribute('position');
+  if (!position || position.array !== entry.positions) return null;
+  return entry;
+}
+
+/**
+ * Take the kept mesh for this geometry's bake: the record goes either way, and a stale
+ * one's entry is dropped from the store, since no bake can use it.
+ */
+function takeKeptMesh(geometry: THREE.BufferGeometry): KeptMesh | null {
+  const usable = keptMeshForGeometry(geometry);
+  if (!usable) releaseKeptMesh(geometry);
+  keptMeshes.delete(geometry);
+  return usable;
+}
+
+/**
+ * Let go of the mesh the loader kept for `geometry`, for a geometry that will not be
+ * baked by it: the slider went to zero, the load failed after it, the guard refused it.
+ */
+export function releaseKeptMesh(geometry: THREE.BufferGeometry): void {
+  const entry = keptMeshes.get(geometry);
+  if (!entry) return;
+  keptMeshes.delete(geometry);
+  dropKeptMeshId(entry.meshId);
+}
+
+function dropKeptMeshId(meshId: string): void {
+  void loadTauriCore()
+    .then((core) => (core ? dropNativeMeshes(core, [meshId]) : undefined))
+    .catch((error: unknown) => console.warn('[ao] could not drop a kept mesh', meshId, error));
+}
+
+/** How many corners the bake's kept-mesh request claims, for the native guard. */
+function cornerCount(geometry: THREE.BufferGeometry): number {
+  return geometry.getAttribute('position')?.count ?? 0;
+}
+
+/**
+ * The bake's response as corner values: one `f32` per corner, in the order the request
+ * described them. An `ArrayBuffer` off the IPC channel is ours and 4-byte aligned, so
+ * that *is* the values; a view or a plain array is neither, and one copy is what makes
+ * it viewable.
+ */
+function toCornerValues(
+  payload: ArrayBuffer | Uint8Array | number[],
+): Float32Array | null {
+  if (payload instanceof ArrayBuffer && payload.byteLength % 4 === 0) {
+    return new Float32Array(payload);
+  }
+  if (Array.isArray(payload) && payload.length === 0) return null;
+  const view = payload instanceof Uint8Array ? payload : new Uint8Array(payload);
+  if (view.byteLength % 4 !== 0) return null;
+  const copy = new Uint8Array(view.byteLength);
+  copy.set(view);
+  return new Float32Array(copy.buffer);
+}
+
 export async function bakeAndAttachOcclusionForGeometry(
   geometry: THREE.BufferGeometry,
 ): Promise<boolean> {
   // Not an experiment any more: what is left is a capability check, since the
   // bake is native and the plain web build has no command to call.
   if (!canBakeOcclusion()) return false;
-  if (!(currentIntensity > 0)) return false;
-  if (!geometry.getAttribute('position')) return false;
+  if (!(currentIntensity > 0) || !geometry.getAttribute('position')) {
+    releaseKeptMesh(geometry);
+    return false;
+  }
 
   const occlusion = await bakeOcclusionForGeometry(geometry);
   if (!occlusion) return false;

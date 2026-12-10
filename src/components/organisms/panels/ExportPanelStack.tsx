@@ -4,7 +4,9 @@ import { ExportPanel } from '@/features/export/components/ExportPanel';
 import { SlicingPanel, type SliceIntent } from '@/features/slicing/components/SlicingPanel';
 import type { SliceExportArtifact, SliceExportResult } from '@/features/slicing/sliceExportOrchestrator';
 import type { useSceneCollectionManager } from '@/features/scene/useSceneCollectionManager';
+import { modelsOnPlate, plateSliceScope } from '@/features/scene/plates/plateLayout';
 import type { useSlicingManager } from '@/features/slicing/useSlicingManager';
+import { registerPanelStack } from '@/components/layout/FloatingPanelStack';
 
 export type ExportPanelStackProps = {
   scene: ReturnType<typeof useSceneCollectionManager>;
@@ -21,7 +23,6 @@ export type ExportPanelStackProps = {
   crossSectionLayerHeightMm: number;
   estimatedVolumeMlLabel: string;
   handleSliceRunStartedForPrinting: (context?: { plateId?: string }) => void;
-  handlePrintingLayerPreviewGenerated: (payload: { layerIndex: number; totalLayers: number; pngBytes: Uint8Array }) => void;
   handleSlicingFinishedForPrinting: (payload: { totalLayers: number }) => void;
   /**
    * The sliced plate, handed on with the bed it came from: the printing workspace shows the
@@ -66,7 +67,6 @@ export function ExportPanelStack({
   crossSectionLayerHeightMm,
   estimatedVolumeMlLabel,
   handleSliceRunStartedForPrinting,
-  handlePrintingLayerPreviewGenerated,
   handleSlicingFinishedForPrinting,
   handleSliceArtifactReady,
   handleSlicePlateSliced,
@@ -82,7 +82,7 @@ export function ExportPanelStack({
   handlePreSliceSceneSave,
   preSliceFileDestinationPathRef,
 }: ExportPanelStackProps) {
-  // Invoked inline by Home (not as <JSX/>) so FloatingPanelStack can flatten these keyed panels as direct children for its layout-profile positioning. 'use no memo' keeps React Compiler from injecting a useMemoCache hook (the conditional inline call must stay hook-free).
+  // Called by FloatingPanelStack while it flattens its children (see registerPanelStack), not rendered as a component. 'use no memo' keeps React Compiler from injecting a useMemoCache hook: the call must stay hook-free.
   'use no memo';
 
   // The plates a slice can cover. Computed inline because this component is
@@ -91,18 +91,8 @@ export function ExportPanelStack({
   // several plates can be sliced one file per plate.
   const plateSliceScopes = scene.plateFrames.length > 0
     ? scene.plateFrames.map((frame) => ({
-        plateId: frame.id,
+        ...plateSliceScope({ frame, models: scene.models, frames: scene.plateFrames }),
         plateName: scene.plates.find((plate) => plate.id === frame.id)?.name ?? '',
-        modelIds: scene.models
-          .filter((model) => scene.resolveModelPlateId(model) === frame.id)
-          .map((model) => model.id),
-        volumeBoundsMm: {
-          minX: frame.minX,
-          minY: frame.minY,
-          maxX: frame.maxX,
-          maxY: frame.maxY,
-        },
-        offsetMm: { dxMm: frame.dxMm, dyMm: frame.dyMm },
       }))
     : undefined;
   const activePlateSliceIndex = Math.max(
@@ -121,9 +111,7 @@ export function ExportPanelStack({
     .map((plate) => ({
       id: plate.id,
       name: plate.name,
-      modelIds: scene.models
-        .filter((model) => scene.resolveModelPlateId(model) === plate.id)
-        .map((model) => model.id),
+      modelIds: modelsOnPlate({ models: scene.models, plateId: plate.id, frames: scene.plateFrames }).map((model) => model.id),
     }))
     .filter((plate) => plate.modelIds.length > 0);
 
@@ -154,17 +142,16 @@ export function ExportPanelStack({
         activeModel={scene.activeModel}
         estimatedLayerCountOverride={estimatedSlicerLayerCount}
         estimatedLayerHeightMmOverride={crossSectionLayerHeightMm}
-        estimatedVolumeLabelOverride={estimatedVolumeMlLabel}
+        estimatedVolumeLabel={estimatedVolumeMlLabel}
         captureSceneThumbnailPng={captureExportThumbnailPng}
         onSliceRunStarted={handleSliceRunStartedForPrinting}
-        onLayerPreviewGenerated={handlePrintingLayerPreviewGenerated}
         onSlicingFinished={handleSlicingFinishedForPrinting}
         onSliceArtifactReady={handleSliceArtifactReady}
         onSlicePlateSliced={handleSlicePlateSliced}
         onBenchmarkComplete={handleSlicingBenchmarkComplete}
         onSliceTriggerRef={triggerSliceExportRef}
         shouldAutoSlice={shouldAutoSliceOnExportEntry}
-        skipThumbnailCapture={shouldReturnToPrintingAfterSliceRef.current}
+        skipThumbnailCaptureRef={shouldReturnToPrintingAfterSliceRef}
         onSlicingBusyChange={setIsSlicingBusy}
         canUpload={canSliceAndUpload}
         canPrint={canSliceAndPrint}
@@ -180,3 +167,5 @@ export function ExportPanelStack({
     </>
   );
 }
+
+registerPanelStack(ExportPanelStack);

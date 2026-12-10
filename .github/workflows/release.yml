@@ -104,17 +104,19 @@ jobs:
             release_label="Dev build ${tag_name}"
           fi
 
-          echo "has_prerelease_suffix=${has_prerelease_suffix}" >> "$GITHUB_OUTPUT"
-          echo "is_prerelease=${is_prerelease}" >> "$GITHUB_OUTPUT"
-          echo "updater_json=${updater_json}" >> "$GITHUB_OUTPUT"
-          echo "publish_updater_json=${publish_updater_json}" >> "$GITHUB_OUTPUT"
+          {
+            echo "has_prerelease_suffix=${has_prerelease_suffix}"
+            echo "is_prerelease=${is_prerelease}"
+            echo "updater_json=${updater_json}"
+            echo "publish_updater_json=${publish_updater_json}"
+          } >> "$GITHUB_OUTPUT"
 
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            echo "should_release=true" >> "$GITHUB_OUTPUT"
-            echo "version=${current_version}" >> "$GITHUB_OUTPUT"
-            echo "tag_name=${tag_name}" >> "$GITHUB_OUTPUT"
-            echo "release_name=${release_label}" >> "$GITHUB_OUTPUT"
             {
+              echo "should_release=true"
+              echo "version=${current_version}"
+              echo "tag_name=${tag_name}"
+              echo "release_name=${release_label}"
               echo "release_body<<EOF"
               echo "Manually triggered release for version ${current_version} from the ${branch} branch."
               echo "EOF"
@@ -143,11 +145,11 @@ jobs:
             exit 0
           fi
 
-          echo "should_release=true" >> "$GITHUB_OUTPUT"
-          echo "version=${current_version}" >> "$GITHUB_OUTPUT"
-          echo "tag_name=${tag_name}" >> "$GITHUB_OUTPUT"
-          echo "release_name=${release_label}" >> "$GITHUB_OUTPUT"
           {
+            echo "should_release=true"
+            echo "version=${current_version}"
+            echo "tag_name=${tag_name}"
+            echo "release_name=${release_label}"
             echo "release_body<<EOF"
             echo "Automated release for version ${current_version} from the ${branch} branch."
             echo "EOF"
@@ -212,7 +214,9 @@ jobs:
             df_build_triple: universal-apple-darwin
           - platform: windows-latest
             build_kind: tauri
-            args: --target x86_64-pc-windows-msvc --bundles nsis,msi
+            # The signing overlay is CI-only: it points `bundle.windows.signCommand`
+            # at Azure Artifact Signing, which a local build has no credentials for.
+            args: --target x86_64-pc-windows-msvc --bundles nsis --config src-tauri/tauri.windows-signing.conf.json
             artifact_name: dragonfruit-windows-x64
           - platform: ubuntu-22.04
             build_kind: flatpak
@@ -221,6 +225,9 @@ jobs:
     permissions:
       actions: write
       contents: write
+      # Windows code signing logs in to Azure with the workflow's OIDC token;
+      # the federated credential is what replaces a stored client secret.
+      id-token: write
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -236,7 +243,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
-          node-version: "22.23.2"
+          node-version-file: .nvmrc
           cache: npm
 
       # Pinned, not `@stable`: the floating channel is what churns the Rust cache
@@ -317,11 +324,24 @@ jobs:
           git config --system core.longpaths true
           reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v LongPathsEnabled /t REG_DWORD /d 1 /f
 
+      # Azure login, the Artifact Signing module, the signing environment for
+      # the bundler, and a probe signature that fails fast with a reason. Shared
+      # with the other signing workflows; see the action for the details.
+      - name: Windows signing setup
+        if: matrix.platform == 'windows-latest'
+        uses: ./.github/actions/windows-signing-setup
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          signing-endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          signing-account: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile: ${{ secrets.AZURE_SIGNING_CERTIFICATE_PROFILE }}
+
       - name: Build Tauri bundle
         if: matrix.build_kind == 'tauri'
         uses: tauri-apps/tauri-action@v0
         env:
-          APPIMAGE_EXTRACT_AND_RUN: ${{ matrix.platform == 'ubuntu-22.04' && '1' || '' }}
           CMAKE_OSX_ARCHITECTURES: ${{ matrix.cmake_archs || '' }}
           DF_BUILD_TARGET_TRIPLE: ${{ matrix.df_build_triple || '' }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -333,10 +353,13 @@ jobs:
           tauriScript: npx tauri
           args: ${{ matrix.args }}
 
-      - name: Verify Windows installer runtime payloads
+      - name: Show the signing log
+        if: always() && matrix.platform == 'windows-latest'
+        uses: ./.github/actions/windows-signing-log
+
+      - name: Verify the signed Windows installers
         if: runner.os == 'Windows'
-        shell: pwsh
-        run: ./scripts/verify-windows-bundles.ps1
+        uses: ./.github/actions/windows-signing-verify
 
       - name: Embed QuickLook extension + verify universal bundle
         if: matrix.platform == 'macos-latest'

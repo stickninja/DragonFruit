@@ -1,10 +1,12 @@
 # Mesh Wire Format (DFMX)
 
 One binary payload carries a mesh from Rust to the renderer: `DFMX`, written by
-`encode_mesh_bodies` and returned by the `load_mesh_file` command. It is
+`encode_mesh_bodies` and returned by the `load_mesh_*` commands and by
+`refine_mesh_soup` (a model's display mesh: no bodies when there is nothing to
+split, otherwise one, kept for the bake when the caller asked). It is
 little-endian, versioned, and holds one or more *bodies*. Each body ends in the
-same soup: positions (9 `f32` per triangle), then per-corner normals (9 `f32` per
-triangle, welded and split at creases — see `dragonfruit_mesh_core::normals`).
+same soup: positions (9 `f32` per triangle), then one normal per corner (9 `f32` per
+triangle — each triangle's own geometric normal, see `dragonfruit_mesh_core::normals`).
 Write it through `write_soup`, which owns the one implementation of the soup
 layout so the encoder cannot drift from the reader.
 
@@ -15,21 +17,45 @@ Header (32 bytes):
 | Offset | Size | Field |
 | --- | --- | --- |
 | 0..3 | 4 | magic `DFMX` (`0x44464D58`) |
-| 4..7 | 4 | version — `1` |
+| 4..7 | 4 | version — `3` |
 | 8..11 | 4 | flags — bit 0 `IS_PREVIEW` |
 | 12..15 | 4 | body count |
 | 16..19 | 4 | original input triangle count |
 | 20..23 | 4 | model-section triangle count (`0` when absent) |
 | 24..27 | 4 | metadata JSON byte length (`0` when absent) |
-| 28..31 | 4 | reserved, zero |
+| 28..31 | 4 | kept-mesh id length in bytes, `0` when the loader kept none |
 
 Body table: `bodyCount` entries of 8 bytes, in payload order — triangle count
-(4 bytes) and 4 reserved bytes (an encoding / vertex-count slot kept for v2).
+(4 bytes) and the length of that body's packed stream (4 bytes).
 
-Payload: each body in table order, positions then normals. Offsets are derived
-from the table; there is no per-body offset scalar. The metadata JSON, when
-present, is the last `metadataLength` bytes — a reader that does not know the key
-reads the bodies and ignores the tail.
+Kept-mesh id: that many bytes of UTF-8 right after the table, the native mesh store id
+of the mesh the loader kept for the model's AO bake. Version 2 had a `u32` registry token
+in the header slot instead.
+
+Payload: each body in table order, as a zlib stream. Offsets are derived from the
+table; there is no per-body offset scalar. A body unpacks to its soup: positions
+(9 `f32` per triangle), then one normal per corner (9 `f32` per triangle). The
+metadata JSON, when present, is the last `metadataLength` bytes — a reader that does
+not know the key reads the bodies and ignores the tail.
+
+**Why the bodies are packed** (version 1 wrote them raw). A soup is 72 bytes a
+triangle, and the 13-model scene in `backlog.md` sends **910 MB** of them. The
+channel measures 189 MB/s with thirteen transfers in flight but only ~75 MB/s
+effective during an import, because the transfer and the single main thread that
+receives and prepares each model take turns — so the volume is what a load pays. At
+zlib level 1 the same soup deflates **2.7x** on real geometry (65.8 -> 24.2 MB for an
+869k-triangle model, 129.1 -> 48.1 MB for a 1.79M one), which took that scene's round
+trips from 49.1 s to 35.7 s and its build pass from 17.3 s to 15.4 s — in a *dev*
+build, where the encoder itself is unoptimized and costs 512 ms a model against 258
+before. Each body is its own stream so a reader turns one body into one geometry
+without unpacking another's bytes.
+
+The reader unpacks with the platform's `DecompressionStream`, four bodies at a time —
+**not `fflate`'s async pool**, which in this app's `crossOriginIsolated` webview waits
+on its workers through `SharedArrayBuffer`/`Atomics` and blocks the main thread the
+pool exists to free (that cost 2.8-10 s stalls at scene open and, once, a content
+process the watchdog had to declare dead). That is why `decodeDfmx` is asynchronous;
+the unpacked soup is a fresh buffer the geometry views directly.
 
 The metadata is the classification report for the load. `load_mesh_file`
 classifies a **single-body** load itself, when the caller asks for it, and ships
@@ -43,19 +69,31 @@ construction.
 Because bodies are laid out as separate soups, a body's vertices are not welded
 *across* bodies — matching a 3MF, where each build item is an independent solid.
 
-The reader is `decodeDfmx` (`src/hooks/useStlGeometry.ts`), which returns the
-bodies plus the header facts a preview needs (flags, original and model counts).
-It gives each body its own `ArrayBuffer`: `processGeometry` translates a geometry
-in place to centre it, so bodies sharing one buffer would drag each other around.
+The reader is `decodeDfmx` (`src/utils/dfmx.ts`), which returns the bodies
+plus the header facts a preview needs (flags, original and model counts). Each packed
+body is a view into the payload buffer — the payload is the body of a `fetch` response
+(Tauri's IPC is a custom-protocol fetch) and belongs to that call — and the unpacked
+soup becomes the geometry's storage, so nothing is copied twice.
+
+**The kept-mesh id keeps the soup off the wire a second time.** The loader has each
+model's mesh in hand when it encodes the payload, so when the caller will bake the AO it
+keeps that mesh in the native mesh store (an `Indexed` entry, `dev/native-mesh-store.md`)
+and names it here, and `refine_mesh_soup` does the same for a display mesh; the AO bake
+names that mesh instead of being sent a soup back — forty bytes against 36 bytes a
+triangle, which is 430 MB across a scene. The field is unchanged by construction: the loader's weld and the bake's re-weld
+of the same soup were measured to produce the same vertex set and a bit-identical field
+(rms 0.00000 over 2.18M values on a 725k-triangle model). A bake whose geometry is no
+longer that mesh — a repair, a swap, a clone — or whose kept mesh is gone sends the
+soup as before, and the native side refuses a kept mesh whose corner count disagrees with
+the caller's.
 
 ## Bodies come from the loader, not this format
 
 What counts as a body is the loader's decision:
 
 - `io::load_mesh_from_path` returns a single mesh and is what analysis and repair
-  use. Import through it, never a format loader, so coarse faces are refined.
-- `io::load_mesh_bodies_from_path` returns every body a file declares, each
-  refined. `stl`, `obj` and the staged formats give one body; `3mf` gives one per
+  use.
+- `io::load_mesh_bodies_from_path` returns every body a file declares. `stl`, `obj` and the staged formats give one body; `3mf` gives one per
   `<build><item>` expanded through its components, with the composed transform
   baked into the vertices (`three_mf::load_bodies`).
 
@@ -78,6 +116,29 @@ and an oversized ASCII STL is refused. The TS seam is
 `load_mesh_bytes` is the same pipeline for a source with no on-disk path — a VOXL
 model's embedded mesh chunk, or a file expanded out of a zip. It takes the file's
 bytes in the request body and writes the same payload, so both share one decoder.
+`load_mesh_range` is that pipeline for bytes that are already on disk: the caller
+passes `(sourcePath, offset, length, compression)` and the file's range is read and
+inflated inside Rust, so a VOXL scene never holds its meshes' bytes in the webview.
+
+**Nothing a loader returns is refined.** Every loader returns the mesh as written,
+because that mesh is the model: what is saved, exported, sliced and indexed by
+triangle id. `refine_coarse_faces` is not idempotent — run over a mesh it already
+produced, it splits more — so when the loaders refined, a VOXL `MESH` chunk (the
+scene's refined geometry) came back grown: 81,282 triangles as 126,386 on the
+reported scene, its `classification` boundary dropped, the classifier re-run, and
+the mesh grown again on the next save. The renderer refines a copy it draws instead
+(`refine_mesh_soup`, see docs/dev/tauri-ipc-bridge.md). A VOXL written while the
+loaders still refined stores that refined mesh, and is read as it stores it.
+
+**The repair passes run on the native mesh store.** The staging register they used
+before was one process-wide buffer, so a stage/read window was only meaningful while
+nothing else staged. The VOXL import builds four models
+concurrently, and a model whose stored classification does not address its payload runs
+`classifyFromGeometry` inside its own build; two of those interleaved and each read back
+the other's soup, which rendered as one model's geometry standing in another's place.
+Classify, analyze, both path repairs, the path load, hollowing, hole punching, the organic
+cut, the island and overhang scans, the three surfacing modes and slicing now put their mesh into the native
+mesh store and name it by id, so concurrent passes each read their own (`dev/native-mesh-store.md`).
 
 ## What DFMX deliberately drops
 
@@ -111,5 +172,6 @@ ADR-0027 keeps the DFST decision as the record of why the preview path exists.
 ## Related pages
 
 - `dev/tauri-ipc-bridge.md` — the IPC seam and the staging rules
+- `dev/native-mesh-store.md` — meshes held under ids instead of the staging buffer
 - `dev/formats.md` — the formats the app reads and writes
 - `dev/voxl-format-spec.md` — the on-disk binary container and its `zlib` code

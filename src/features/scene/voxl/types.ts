@@ -86,10 +86,32 @@ export type VoxlModelEntry = {
    */
   plateId?: string;
   transform: VoxlModelTransform;
+  /**
+   * The model tracks the scene's lift distance after transforms. Written only
+   * when true, so an ordinary scene's bytes are unchanged; a reader that ignores
+   * it keeps the stored transform, which is where the model was saved.
+   */
+  autoLift?: boolean;
+  /** The bottom auto-lift returns the model to when it is turned off. */
+  liftRestoreMm?: number;
   mesh: VoxlMeshRef;
   meshModifiers?: ModelMeshModifiers;
   isSupportGeometry?: boolean;
   linkGroupId?: string;
+  /**
+   * The material this model prints in on a multi-tank printer (see
+   * `LoadedModel.materialProfileId`). Additive: a reader that ignores it prints the
+   * model in the plate's material.
+   */
+  materialProfileId?: string;
+  /** The mesh colour the material assignment replaced, restored when it is cleared. */
+  materialBaseColor?: string;
+  /** Per-body material assignment, aligned with the model's body meshes (V3.4). */
+  bodyMaterialProfileIds?: Array<string | null>;
+  /** Per-body resolved colour, aligned with the model's body meshes (V3.4). */
+  bodyColors?: Array<string | null>;
+  /** How many body meshes this model carries in its `BODY` chunk (V3.4). */
+  bodyCount?: number;
   /**
    * Baked mesh classification (V3.3): the native classify-only report for the
    * exact triangle order stored in this model's `mesh` payload, so a reader can
@@ -183,6 +205,8 @@ export type VoxlDocumentV1 = {
   models: VoxlModelEntry[];
   supports: DragonfruitImportFormat;
   extensions?: Record<string, unknown>;
+  /** Material profiles the scene references (V3.4 `MATP` chunk), ids preserved. */
+  materials?: unknown[];
 };
 
 export type VoxlModelRuntimeLike = {
@@ -202,12 +226,32 @@ export type VoxlModelRuntimeLike = {
     rotation: { x: number; y: number; z: number };
     scale: { x: number; y: number; z: number };
   };
+  /** See `VoxlModelEntry.autoLift`. */
+  autoLift?: boolean;
+  /** See `VoxlModelEntry.liftRestoreMm`. */
+  liftRestoreMm?: number;
   mesh?: VoxlMeshRef;
   meshModifiers?: ModelMeshModifiers;
   /** See `VoxlModelEntry.plateId`. */
   plateId?: string;
   isSupportGeometry?: boolean;
   linkGroupId?: string;
+  /** See `VoxlModelEntry.materialProfileId`. */
+  materialProfileId?: string;
+  /** See `VoxlModelEntry.materialBaseColor`. */
+  materialBaseColor?: string;
+  /** Body meshes to write into this model's `BODY` chunk (V3.5). */
+  bodies?: Array<{ positions: Float32Array; index?: Uint32Array | null }>;
+  /**
+   * The merged geometry's centre when the bodies were captured. Stored in the
+   * `BODY` header so a reader can put the bodies back into the space its own
+   * (re-processed) merged mesh ended up in.
+   */
+  bodyCenter?: { x: number; y: number; z: number };
+  /** See `VoxlModelEntry.bodyMaterialProfileIds`. */
+  bodyMaterialProfileIds?: Array<string | null>;
+  /** See `VoxlModelEntry.bodyColors`. */
+  bodyColors?: Array<string | null>;
   /** See `VoxlModelEntry.classification` (V3.3). */
   classification?: MeshHealthReport;
 };
@@ -223,6 +267,8 @@ export type BuildVoxlDocumentInput = {
   supports: DragonfruitImportFormat;
   meta?: Partial<Pick<VoxlMeta, 'generator' | 'generatorVersion' | 'printer'>>;
   extensions?: Record<string, unknown>;
+  /** Material profiles the scene references (V3.4 `MATP` chunk). */
+  materials?: unknown[];
 };
 
 export interface PrecompressedChunk {
@@ -237,15 +283,38 @@ export interface PrecompressedChunk {
  * V2 binary files provide pre-decoded mesh bytes in `meshBytes`,
  * keyed by model ID, so the consumer can skip base64 round-trips.
  */
+/** Where a model's mesh chunk sits inside the container it was read from. */
+export type VoxlMeshRange = {
+  /** Byte offset of the chunk's data in the file. */
+  offset: number;
+  /** Length of the stored (compressed) bytes. */
+  compressedSize: number;
+  /** Length once decompressed, as the directory records it. */
+  uncompressedSize: number;
+  /** The container's compression code: 0 none, 1 zlib. */
+  compression: number;
+};
+
 export type ParsedVoxlResult = {
   /** The parsed document normalised to V1 schema shape. */
   document: VoxlDocumentV1;
-  /** Pre-decoded mesh bytes keyed by model ID (populated for V2 files). */
+  /** Pre-decoded mesh bytes keyed by model ID (populated for V2 files, and empty
+   *  for the models a deferred parse left to the native loader by range). */
   meshBytes: Map<string, Uint8Array>;
+  /**
+   * Mesh chunk locations keyed by model ID, when the parse deferred them
+   * (`deferMeshChunks`): the native loader reads and inflates these itself, so a
+   * scene load never holds 677 MB of mesh bytes in the webview. A model with a
+   * range has no entry in `meshBytes`, and a caller that cannot reach the file
+   * (no path) must parse without deferring.
+   */
+  meshRanges?: Map<string, VoxlMeshRange>;
   /** Pre-decoded original full-res mesh bytes keyed by model ID (if ORIG chunk present). */
   originalMeshBytes?: Map<string, Uint8Array>;
   /** Pre-compressed original mesh chunks for lazy decompression. */
   originalMeshChunks?: Map<string, PrecompressedChunk>;
   /** The detected layout revision of a binary file (2.1 inline, 3.1 chunked), or 1 for V1 JSON. */
   sourceVersion: number;
+  /** Raw `BODY` chunk payloads keyed by model ID (V3.4). */
+  bodyChunks?: Map<string, Uint8Array>;
 };

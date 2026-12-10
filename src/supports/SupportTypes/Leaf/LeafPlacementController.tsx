@@ -3,8 +3,7 @@ import { useEffect, useCallback, useMemo, useRef, useSyncExternalStore } from 'r
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useHotkeyConfig } from '@/hotkeys/HotkeyContext';
-import { addSupportEntity, subscribe, getSnapshot, addKnot } from '../../state';
-import { pushSupportHistory } from '@/supports/history/supportHistory';
+import { addSupportEntityWithHistory, asOneSupportEdit, subscribe, getSnapshot, addKnot } from '../../state';
 import type { SnapTarget } from '../../interaction/SnappingManager';
 import type { Vec3, Knot, Joint, Segment } from '../../types';
 import { leafPlacementStore, useLeafPlacementState } from './leafPlacementState';
@@ -13,7 +12,6 @@ import { buildLeafData } from './leafBuilder';
 import { getSettings } from '../../Settings/state';
 import type { SupportData } from '../../rendering/SupportBuilder';
 import { resolveTwigDiameterAtSegmentT, twigJointDiameterForLocalDiameter } from '../Twig/twigTaper';
-import { addAction } from '../../history/actionTypes';
 import { JOINT_DIAMETER_OFFSET_MM } from '../../constants';
 import { v4 as uuidv4 } from 'uuid';
 import { isContactDiskHudInteractionActive, shouldSuppressContactDiskHudPlacementCommit } from '../../SupportPrimitives/ContactDisk/contactDiskHudInteraction';
@@ -21,7 +19,7 @@ import { clearSupportSelection } from '../../interaction/shared/selection/select
 import { canResolveSupportPlacementBindingFromModifierState, getSupportPlacementModifierState, isSupportPlacementBindingSatisfiedByModifierState } from '../../interaction/shared/placement/hotkeys/supportPlacementHotkeyResolver';
 import { usePlacementSnappingSession } from '../../interaction/shared/placement/snapping/usePlacementSnappingSession';
 import { buildKickstandPathSnapTargets, buildPrimarySnapTargetIndex, ALL_SNAP_TYPES, buildSupportPathSnapTargets } from '../../interaction/shared/placement/snapping/supportPathTargets';
-import { getSupportTypeDescriptor, KICKSTAND_HOST_TYPES, parseSegmentSelectionId, resolveSupportTypeIdOf, type SupportCollectionKey } from '../../supportTypeRegistry';
+import { cascadeExtras, getSupportTypeDescriptor, LEAF_SPROUT_HOST_TYPES, parseSegmentSelectionId, resolveSupportTypeIdOf, type SupportCollectionKey } from '../../supportTypeRegistry';
 import { LEAF_PLACEMENT_OWNER } from '../../interaction/shared/placement/hotkeys/supportPlacementRouting';
 import { projectPointToSnapTargetPath, projectRayToSnapTargetPath, selectNearestPathTarget } from '../../interaction/shared/placement/snapping/pathProjection';
 import { isSupportEditInteractionActive } from '../../interaction/gizmoInteractionLock';
@@ -556,15 +554,13 @@ export function LeafPlacementController({ activeModelId }: LeafPlacementControll
                     let isBottom = false;
 
                     /**
-                     * The types whose shafts may host a sprout knot.
+                     * The types whose real segments may host a sprout knot.
                      *
-                     * Read from the registry's declared shaft hosts -- the
-                     * types a hosted knot may ride (`hostsKickstand`, the
-                     * same shafts a leaf sprouts from: a support standing in
-                     * the print with segments to hang a knot on) -- rather
-                     * than spelled, so a renamed type moves with it.
+                     * A brace hosts a kickstand on its selectable span, but it
+                     * carries no segments for this walk, so the registry keeps
+                     * it out of the leaf set.
                      */
-                    const leafSproutHosts = KICKSTAND_HOST_TYPES;
+                    const leafSproutHosts = LEAF_SPROUT_HOST_TYPES;
 
                     for (const typeId of leafSproutHosts) {
                         const key = getSupportTypeDescriptor(typeId).location.key as SupportCollectionKey;
@@ -663,24 +659,23 @@ export function LeafPlacementController({ activeModelId }: LeafPlacementControll
                 const leafTypeId = resolveSupportTypeIdOf(leaf) ?? LEAF_PLACEMENT_OWNER;
                 const markedLeaf = markPlacementSurface(leafTypeId, leaf, placementSurface);
 
-                addSupportEntity(markedLeaf);
-
                 // Reload pattern: create new knot at the same position and lock junctionHubId to it
                 const newParentKnotId = uuidv4();
                 const newParentKnot: Knot = {
                     ...parentKnot,
                     id: newParentKnotId,
                 };
-                addKnot(newParentKnot);
-                leafPlacementStore.setJunctionHub(newParentKnotId, true);
-
-                pushSupportHistory({
-                    type: addAction(leafTypeId),
-                    payload: {
-                        leaf: markedLeaf,
-                        knot: snap.junctionHubIsNew ? parentKnot : undefined,
-                    },
+                // The knot recorded is the one the leaf hangs from, not the
+                // reload knot added here, and only when this click made it.
+                asOneSupportEdit(() => {
+                    addKnot(newParentKnot);
+                    addSupportEntityWithHistory(
+                        leafTypeId,
+                        markedLeaf,
+                        snap.junctionHubIsNew ? cascadeExtras(leafTypeId, 'knots', [parentKnot]) : undefined,
+                    );
                 });
+                leafPlacementStore.setJunctionHub(newParentKnotId, true);
 
                 clearSupportSelection();
                 e.stopPropagation();
@@ -737,15 +732,9 @@ export function LeafPlacementController({ activeModelId }: LeafPlacementControll
                 const leafTypeId = resolveSupportTypeIdOf(leaf) ?? LEAF_PLACEMENT_OWNER;
                 const markedLeaf = markPlacementSurface(leafTypeId, leaf, placementSurface);
 
-                addKnot(parentKnot);
-                addSupportEntity(markedLeaf);
-
-                pushSupportHistory({
-                    type: addAction(leafTypeId),
-                    payload: {
-                        leaf: markedLeaf,
-                        knot: parentKnot,
-                    },
+                asOneSupportEdit(() => {
+                    addKnot(parentKnot);
+                    addSupportEntityWithHistory(leafTypeId, markedLeaf, cascadeExtras(leafTypeId, 'knots', [parentKnot]));
                 });
 
                 if (snap.sproutParentingLockHeld) {

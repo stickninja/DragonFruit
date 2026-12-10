@@ -65,7 +65,7 @@ test('VOXL V2 binary round-trip persistence preserves isSupportGeometry and link
   ]);
 
   const binary = await serializeVoxlDocumentV2(input, meshBytes);
-  const parsedResult = parseVoxlBinaryV2(binary);
+  const parsedResult = await parseVoxlBinaryV2(binary);
 
   assert.equal(parsedResult.document.models.length, 2);
   const parsedM1 = parsedResult.document.models.find((m) => m.id === 'supp_mesh_1');
@@ -79,12 +79,12 @@ test('VOXL V2 binary round-trip persistence preserves isSupportGeometry and link
   assert.equal(parsedM2.isSupportGeometry, false);
   assert.equal(parsedM2.linkGroupId, 'link-grp-abc');
 
-  const autoResult = parseVoxlAuto(binary);
+  const autoResult = await parseVoxlAuto(binary);
   assert.equal(autoResult.document.models[0].isSupportGeometry, true);
   assert.equal(autoResult.document.models[0].linkGroupId, 'link-grp-abc');
 });
 
-test('toggleSupportDesignation action state toggling logic', () => {
+test('toggleSupportDesignation action state toggling logic', async () => {
   type SimpleModel = {
     id: string;
     isSupportGeometry?: boolean;
@@ -132,7 +132,9 @@ test('classifyFromGeometry with assumeSupportGeometry: true preserves likely_sup
   const restoreWindow = installFakeWindow({
     __TAURI_INTERNALS__: {
       invoke: async (cmd: string, args?: { optionsJson?: string }) => {
-        if (cmd === 'stage_mesh_binary_set') return;
+        if (cmd === 'mesh_store_open_client') return 0;
+        if (cmd === 'mesh_store_put') return 'm1';
+        if (cmd === 'mesh_store_drop') return 1;
         if (cmd === 'mesh_classify_staged') {
           capturedOptionsJson = args?.optionsJson;
           const parsed = JSON.parse(args?.optionsJson ?? '{}');
@@ -145,9 +147,10 @@ test('classifyFromGeometry with assumeSupportGeometry: true preserves likely_sup
             residual_issues: [],
             fully_repaired: true,
             total_ms: 1,
+            meshId: 'm2',
           });
         }
-        if (cmd === 'mesh_repair_read_positions') {
+        if (cmd === 'mesh_store_read') {
           return new Float32Array([0, 0, 0, 10, 0, 0, 0, 10, 0]).buffer;
         }
         throw new Error(`Unexpected command: ${cmd}`);

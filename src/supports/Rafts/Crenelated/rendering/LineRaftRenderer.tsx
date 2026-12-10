@@ -2,6 +2,8 @@
 
 import React from 'react';
 import * as THREE from 'three';
+import { getSceneClipPlanes } from '@/features/slicing/sceneClipStore';
+import { supportAnswersPointer } from '@/features/scene/plates/plateInteractivity';
 import { useSyncExternalStore } from 'react';
 import { subscribe, getSnapshot } from '@/supports/state';
 import { getRaftSettings, subscribeToRaftStore } from '../RaftState';
@@ -15,6 +17,7 @@ import { generateChamferedBeam } from '../geometry/generateChamferedBeam';
 import { generatePerimeterWall } from '../geometry/generatePerimeterWall';
 import { generateCrenelatedWallManual } from '../geometry/generateCrenelatedWallManual';
 import { collectRaftBaseCirclesByModel, fromRaftModelKey } from '../raftFootprintCircles';
+import { assignFields } from '@/utils/compilerControlFlow';
 
 type EdgeKey = string;
 
@@ -111,8 +114,6 @@ function buildNonCrossingEdges(points: THREE.Vector2[], maxDegree: number, maxLe
 }
 
 interface LineRaftRendererProps {
-  clipLower?: number | null;
-  clipUpper?: number | null;
   passive?: boolean;
   colorized?: boolean;
   hoverized?: boolean;
@@ -126,6 +127,8 @@ interface LineRaftRendererProps {
   excludeModelIds?: string[];
   navigationLodActive?: boolean;
   onModelPointerSelect?: (modelId: string, e: any) => void;
+  /** Models on another bed: their raft answers no pointer. */
+  pointerSceneryModelIds?: ReadonlySet<string>;
   /** Models whose plate footprint the raft has to clear. */
   plateClearanceTargets?: readonly PlateFootprintSource[];
 }
@@ -133,8 +136,6 @@ interface LineRaftRendererProps {
 const EMPTY_PLATE_CLEARANCE_TARGETS: readonly PlateFootprintSource[] = Object.freeze([]);
 
 export default function LineRaftRenderer({
-  clipLower = null,
-  clipUpper = null,
   passive = false,
   colorized = true,
   hoverized = false,
@@ -148,6 +149,7 @@ export default function LineRaftRenderer({
   excludeModelIds = [],
   navigationLodActive = false,
   onModelPointerSelect,
+  pointerSceneryModelIds,
   plateClearanceTargets = EMPTY_PLATE_CLEARANCE_TARGETS,
 }: LineRaftRendererProps) {
   const supportState = useSyncExternalStore(subscribe, getSnapshot);
@@ -217,24 +219,9 @@ export default function LineRaftRenderer({
     setImmediatePrepareActiveModelId((prev) => (prev === null ? prev : null));
   }, [immediatePrepareActiveModelId, passive, selectedModelIds]);
 
-  // Initialize clipping planes once (update in-place to avoid recreation)
-  const clippingPlanesRef = React.useRef<THREE.Plane[]>([]);
-
-  React.useEffect(() => {
-    const planes: THREE.Plane[] = [];
-
-    if (clipLower != null) {
-      planes.push(new THREE.Plane(new THREE.Vector3(0, 0, 1), -clipLower));
-    }
-
-    if (clipUpper != null) {
-      planes.push(new THREE.Plane(new THREE.Vector3(0, 0, -1), clipUpper));
-    }
-
-    clippingPlanesRef.current = planes;
-  }, [clipLower, clipUpper]);
-
-  const clippingPlanes = clippingPlanesRef.current;
+  // The scene's two shared planes: stable identity and length, so a scrub moves
+  // their constants without recompiling a material.
+  const clippingPlanes = getSceneClipPlanes();
 
   const selectedModelIdSet = React.useMemo(() => new Set(selectedModelIds), [selectedModelIds]);
   const excludedModelIdSet = React.useMemo(() => new Set(excludeModelIds.filter((id): id is string => Boolean(id))), [excludeModelIds]);
@@ -368,6 +355,7 @@ export default function LineRaftRenderer({
 
   const handleClick = React.useCallback((e: any) => {
     const modelId = e?.object?.userData?.modelId;
+    if (!supportAnswersPointer(modelId, pointerSceneryModelIds)) return;
     if (!modelId || !onModelPointerSelect) return;
 
     e.stopPropagation();
@@ -377,17 +365,18 @@ export default function LineRaftRenderer({
     }
 
     onModelPointerSelect(modelId, e);
-  }, [onModelPointerSelect]);
+  }, [onModelPointerSelect, pointerSceneryModelIds]);
 
   const handlePointerMove = React.useCallback((e: any) => {
     const modelId = e?.object?.userData?.modelId ?? null;
+    if (!supportAnswersPointer(modelId ?? undefined, pointerSceneryModelIds)) return;
     window.dispatchEvent(new CustomEvent('support-raft-model-pointer-hover', {
       detail: {
         modelId,
         category: 'raft',
       },
     }));
-  }, []);
+  }, [pointerSceneryModelIds]);
 
   const handlePointerOut = React.useCallback(() => {
     window.dispatchEvent(new CustomEvent('support-raft-model-pointer-hover', {
@@ -445,29 +434,28 @@ export default function LineRaftRenderer({
       }
 
       if (material.transparent !== raftTransparent) {
-        material.transparent = raftTransparent;
+        assignFields(material, { transparent: raftTransparent });
       }
 
       if (material.clippingPlanes !== clippingPlanes) {
-        material.clippingPlanes = clippingPlanes;
-        material.needsUpdate = true;
+        assignFields(material, { clippingPlanes, needsUpdate: true });
       }
 
       if (!material.depthTest) {
-        material.depthTest = true;
+        assignFields(material, { depthTest: true });
       }
 
       if (Math.abs(material.opacity - raftOpacity) > 1e-4) {
-        material.opacity = raftOpacity;
+        assignFields(material, { opacity: raftOpacity });
       }
 
       const nextDepthWrite = true;
       if (material.depthWrite !== nextDepthWrite) {
-        material.depthWrite = nextDepthWrite;
+        assignFields(material, { depthWrite: nextDepthWrite });
       }
 
       if (mesh.renderOrder !== ghostRenderOrder) {
-        mesh.renderOrder = ghostRenderOrder;
+        assignFields(mesh, { renderOrder: ghostRenderOrder });
       }
     }
   }, [colorized, effectiveHoverModelId, effectiveVisualActiveModelId, hasSelectedModels, hoverized, raft.lineHeightMm, raftOpacity, raftTransparent, ghostRenderOrder, raftMeshes, selectedModelIdSet, clippingPlanes]);

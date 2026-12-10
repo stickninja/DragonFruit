@@ -1,8 +1,12 @@
 import { useCallback, useState, useEffect, useRef } from 'react';
 import * as THREE from 'three';
+<<<<<<< HEAD
 import { addSupportEntity, addKnot, addRoot, addSupportEntityWithHistory, getSnapshot, updateKnot } from '../../state';
 import { pushSupportHistory } from '@/supports/history/supportHistory';
 import { commitManualSupportPlacement } from '../../autoBracing/liveBracing';
+=======
+import { addKnot, addRoot, addSupportEntityWithHistory, asOneSupportEdit, getSnapshot, updateKnot } from '../../state';
+>>>>>>> 968a73d9
 import { addAction } from '../../history/actionTypes';
 import { useInteractionStatus } from '../../interaction/useInteractionStatus';
 import { getSupportNavigationActive } from '../../interaction/navigationActiveStore';
@@ -14,7 +18,11 @@ import type { LimitationCode, Segment, WarningCode } from '../../types';
 import { calculateSmoothedNormal } from '../../PlacementLogic/PlacementUtils';
 import { getSettings } from '../../Settings/state';
 import { decideGridPlacement } from '../../PlacementLogic/Grid';
+<<<<<<< HEAD
 import { getSupportTypeDescriptor, removalShapeFor, bridgeMayLandSideways, buildContactBridge, buildContactOverride, resolveSupportTypeIdOf, selectTypeForPlacement, type SupportTypeId, updateSupportEntity } from '../../supportTypeRegistry';
+=======
+import { cascadeExtras, getSupportTypeDescriptor, bridgeMayLandSideways, buildContactBridge, buildContactOverride, resolveSupportTypeIdOf, selectTypeForPlacement, type SupportTypeId, updateSupportEntity } from '../../supportTypeRegistry';
+>>>>>>> 968a73d9
 import { clearSupportSelection } from '../../interaction/shared/selection/selectionController';
 import { isContactDiskHudInteractionActive, shouldSuppressContactDiskHudPlacementCommit } from '../../SupportPrimitives/ContactDisk/contactDiskHudInteraction';
 import { perfMark, perfMeasureWithSpike, perfEndFrame } from '../../PlacementLogic/Pathfinding/pathfindingPerf';
@@ -293,6 +301,7 @@ export function useTrunkPlacementV2() {
 
     const commitTrunkBuild = useCallback((trunkBuild: ReturnType<typeof buildTrunkData>, placementSurface?: PlacementSurface) => {
         const markedBuild = markTrunkBuildPlacementSurface(trunkBuild, placementSurface);
+<<<<<<< HEAD
         // The action and the payload key are both declared by the type, so
         // neither is written here.
         const trunkTypeId = resolveSupportTypeIdOf(markedBuild.trunk);
@@ -307,6 +316,18 @@ export function useTrunkPlacementV2() {
                 roots: [markedBuild.root],
             },
         } as Parameters<typeof pushSupportHistory>[0]));
+=======
+        // The action and the payload are both declared by the type, so neither
+        // is written here. Resolved before the write: an unstamped trunk used to
+        // land in the store with no history entry behind it.
+        const trunkTypeId = resolveSupportTypeIdOf(markedBuild.trunk);
+        if (!trunkTypeId) return;
+        // One write: a root alone is a root no trunk claims, and the renderer culls those.
+        asOneSupportEdit(() => {
+            addRoot(markedBuild.root);
+            addSupportEntityWithHistory(trunkTypeId, markedBuild.trunk);
+        });
+>>>>>>> 968a73d9
         clearSupportSelection();
         clearPreview();
     }, [clearPreview]);
@@ -461,8 +482,11 @@ export function useTrunkPlacementV2() {
         // IMPORTANT: ANGLE_TOO_STEEP (shallow angle / upward face) is a hard
         // surface rejection that prevents ALL support types — do NOT fall back
         // to a stick or twig for this error.
-        const cavityBridgeEligible = result.stagnated || result.exhaustedBudget
-            || (result.error && result.error !== 'ANGLE_TOO_STEEP');
+        // OUT_OF_BOUNDS is a build-plate refusal, not a routing failure that a
+        // cavity bridge can rescue.
+        const cavityBridgeEligible = result.error !== 'OUT_OF_BOUNDS'
+            && (result.stagnated || result.exhaustedBudget
+                || (result.error && result.error !== 'ANGLE_TOO_STEEP'));
         if (cavityBridgeEligible) {
             if (mesh) {
                 perfMark('hover:cavity-stick');
@@ -642,8 +666,11 @@ export function useTrunkPlacementV2() {
         // IMPORTANT: ANGLE_TOO_STEEP (shallow angle / upward face) is a hard
         // surface rejection that prevents ALL support types — do NOT fall back
         // to a stick or twig for this error.
-        const cavityBridgeEligible = result.stagnated || result.exhaustedBudget
-            || (result.error && result.error !== 'ANGLE_TOO_STEEP');
+        // OUT_OF_BOUNDS is a build-plate refusal, not a routing failure that a
+        // cavity bridge can rescue.
+        const cavityBridgeEligible = result.error !== 'OUT_OF_BOUNDS'
+            && (result.stagnated || result.exhaustedBudget
+                || (result.error && result.error !== 'ANGLE_TOO_STEEP'));
         if (cavityBridgeEligible) {
             if (mesh) {
                 const cavityBridge = buildCavityBridge(tipPos, tipNormal, modelId, mesh);
@@ -678,10 +705,13 @@ export function useTrunkPlacementV2() {
             return;
         }
 
-        // In grid mode, decideGridPlacement may override a trunk error into an
-        // attachment decision. Only bail on trunk errors when grid is disabled
-        // (direct placement path).
-        if (result.error && !settings.grid?.enabled) {
+        // A type with its own build must validate that geometry in both modes,
+        // even when the unused trunk candidate is below the plate.
+        const claimedType = selectTypeForPlacement('tipHeight', tipPos.z);
+        const isOverriddenBand = !!claimedType && !!buildContactOverride(claimedType);
+        // Grid mode may replace a trunk error with a valid attachment; without
+        // the grid or a type override, the trunk candidate is final.
+        if (result.error && !settings.grid?.enabled && !isOverriddenBand) {
             if (forcePlaceOverrideRef.current) {
                 commitTrunkBuild(result, placementSurface);
             }
@@ -712,10 +742,15 @@ export function useTrunkPlacementV2() {
             // collection, so this dispatches on a declared key rather than
             // guessing from the value's shape.
             const descriptor = getSupportTypeDescriptor(typeId);
+<<<<<<< HEAD
             const changedIds = new Set([entity.id]);
             if (hostedBy) changedIds.add(hostedBy.id);
             let extras: Record<string, unknown> = {};
             commitManualSupportPlacement(typeId, changedIds, () => {
+=======
+            // One write: a primitive alone is one nothing claims, and the renderer culls those.
+            asOneSupportEdit(() => {
+>>>>>>> 968a73d9
                 for (const edge of descriptor.edges) {
                     const primitive = supplied[edge.field];
                     if (!primitive) continue;
@@ -731,6 +766,7 @@ export function useTrunkPlacementV2() {
                     && getSupportTypeDescriptor(host.typeId).recomputesDiameterFromAttachments
                     && descriptor.repairsHostDiameterOnAdd;
                 const hostRepair = repairsHost && host ? repairHostDiameter(host) : null;
+<<<<<<< HEAD
                 extras = {
                     ...(supplied.parentKnotId ? { knot: supplied.parentKnotId } : {}),
                     ...(hostRepair ?? {}),
@@ -740,6 +776,17 @@ export function useTrunkPlacementV2() {
                 type: descriptor.historyAdd,
                 payload: { [removalShapeFor(typeId).self]: entity, ...extras },
             } as Parameters<typeof pushSupportHistory>[0]));
+=======
+                // The knot's field name is the type's to declare -- a leaf calls it
+                // `knot`, a branch `knots` -- so it is asked for, not written here.
+                addSupportEntityWithHistory(typeId, entity, {
+                    ...(supplied.parentKnotId
+                        ? cascadeExtras(typeId, 'knots', [supplied.parentKnotId])
+                        : {}),
+                    ...(hostRepair ?? {}),
+                });
+            });
+>>>>>>> 968a73d9
             clearSupportSelection();
             clearPreview();
             return;

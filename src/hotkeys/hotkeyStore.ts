@@ -17,6 +17,11 @@ export interface HotkeyState {
      * owned by that combination until released. See `isActionActiveSync`.
      */
     comboKeys: Set<string>;
+    /**
+     * Keys pressed while Cmd/Meta was held. Firefox on macOS sends no keyup for a
+     * key released before Cmd, so these are released together with Cmd instead.
+     */
+    metaHeldKeys: Set<string>;
     config: HotkeyConfig;
     
     // Actions
@@ -29,6 +34,7 @@ export interface HotkeyState {
 export const hotkeyStore = createStore<HotkeyState>((set) => ({
     activeKeys: new Set<string>(),
     comboKeys: new Set<string>(),
+    metaHeldKeys: new Set<string>(),
     config: DEFAULT_KEYBINDINGS,
 
     pressKey: (key, modifiers) => set((state) => {
@@ -38,13 +44,28 @@ export const hotkeyStore = createStore<HotkeyState>((set) => ({
 
         const claimed = normalizeKey(normalized);
         const nextCombo = new Set(state.comboKeys);
-        if (modifiers && otherModifierHeld(normalized, modifiers)) {
+        // Only a real configured combination claims the key. Holding another
+        // modifier while pressing a hold action (Alt+Q, for example) must not
+        // suppress the bare binding: Q is not part of an Alt+Q shortcut.
+        if (
+            modifiers
+            && otherModifierHeld(normalized, modifiers)
+            && hasConfiguredComboFor(claimed, next, state.config)
+        ) {
             nextCombo.add(claimed);
         } else {
             nextCombo.delete(claimed);
         }
 
-        return { activeKeys: next, comboKeys: nextCombo };
+        // Modifier keys always get their keyup; only the others can be lost.
+        const nextMetaHeld = new Set(state.metaHeldKeys);
+        if (modifiers?.metaKey && !SELF_MODIFIER_FLAG[normalized]) {
+            nextMetaHeld.add(normalized);
+        } else {
+            nextMetaHeld.delete(normalized);
+        }
+
+        return { activeKeys: next, comboKeys: nextCombo, metaHeldKeys: nextMetaHeld };
     }),
 
     releaseKey: (key) => set((state) => {
@@ -55,10 +76,23 @@ export const hotkeyStore = createStore<HotkeyState>((set) => ({
         const nextCombo = new Set(state.comboKeys);
         nextCombo.delete(normalizeKey(normalized));
 
-        return { activeKeys: next, comboKeys: nextCombo };
+        const nextMetaHeld = new Set(state.metaHeldKeys);
+        nextMetaHeld.delete(normalized);
+        // Without this, the V of a Cmd+V stayed pressed and every later Cmd press
+        // (a Cmd+Z, say) pasted again. A key really still held comes back with
+        // its next auto-repeat keydown.
+        if (SELF_MODIFIER_FLAG[normalized] === 'metaKey') {
+            for (const held of nextMetaHeld) {
+                next.delete(held);
+                nextCombo.delete(normalizeKey(held));
+            }
+            nextMetaHeld.clear();
+        }
+
+        return { activeKeys: next, comboKeys: nextCombo, metaHeldKeys: nextMetaHeld };
     }),
 
-    clearKeys: () => set({ activeKeys: new Set(), comboKeys: new Set() }),
+    clearKeys: () => set({ activeKeys: new Set(), comboKeys: new Set(), metaHeldKeys: new Set() }),
 
     updateBinding: (category, action, key, modifier) => set((state) => ({
         config: {
@@ -103,6 +137,39 @@ const SELF_MODIFIER_FLAG: Record<string, keyof HotkeyModifierFlags> = {
     command: 'metaKey',
     os: 'metaKey',
 };
+
+/**
+ * Whether a binding with this base key and at least one modifier is fully
+ * active. Used to tell a real combination (Ctrl+A) apart from a hold action
+ * pressed while an unrelated modifier happens to be down (Alt+Q).
+ */
+function hasConfiguredComboFor(
+    key: string,
+    activeKeys: ReadonlySet<string>,
+    config: HotkeyConfig,
+): boolean {
+    const normalizedActiveKeys = new Set<string>();
+    for (const activeKey of activeKeys) {
+        normalizedActiveKeys.add(normalizeKey(activeKey));
+    }
+
+    for (const category of Object.values(config)) {
+        for (const binding of Object.values(category)) {
+            if (!binding.modifier) continue;
+            if (normalizeKey(binding.key) !== key) continue;
+            const required = getRequiredKeys(binding);
+            let matched = true;
+            for (const requiredKey of required) {
+                if (!normalizedActiveKeys.has(requiredKey)) {
+                    matched = false;
+                    break;
+                }
+            }
+            if (matched) return true;
+        }
+    }
+    return false;
+}
 
 function otherModifierHeld(key: string, flags: HotkeyModifierFlags): boolean {
     const self = SELF_MODIFIER_FLAG[key];

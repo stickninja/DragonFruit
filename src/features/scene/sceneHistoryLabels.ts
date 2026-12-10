@@ -10,9 +10,9 @@ import type { MessageDescriptor } from '@lingui/core';
 import { msg, plural } from '@lingui/core/macro';
 
 export const SCENE_CHANGE_LABEL = msg({ message: 'Scene change', context: 'Undo history entry' });
-export const SLICE_SCENE_LABEL = msg({ message: 'Slice the scene', context: 'Undo history entry' });
 export const MARK_AS_SUPPORT_LABEL = msg({ message: 'Mark as support', context: 'Undo history entry' });
 export const MARK_AS_MODEL_LABEL = msg({ message: 'Mark as model', context: 'Undo history entry' });
+export const ASSIGN_MATERIAL_LABEL = msg({ message: 'Assign material', context: 'Undo history entry' });
 export const SWITCH_PRINTER_LABEL = msg({ message: 'Switch printer', context: 'Undo history entry' });
 export const DELETE_MODELS_AND_PLATES_LABEL = msg({
   message: 'Delete models and plates',
@@ -202,6 +202,19 @@ export function repairModelsLabel(count: number): MessageDescriptor {
   });
 }
 
+export function shrinkWrapModelLabel(modelName: string): MessageDescriptor {
+  return msg({ message: `Remesh ${modelName}`, context: 'Undo history entry' });
+}
+
+/** The undo-history label for a shrink-wrap run. */
+export function solidRemeshModelLabel(modelName: string): MessageDescriptor {
+  return msg({ message: `Shrink-Wrap ${modelName}`, context: 'Undo history entry' });
+}
+
+export function tetSurfaceModelLabel(modelName: string): MessageDescriptor {
+  return msg({ message: `Remesh ${modelName}`, context: 'Undo history entry' });
+}
+
 export function switchPrinterLabel(printerName: string): MessageDescriptor {
   return msg({ message: `Switch to ${printerName}`, context: 'Undo history entry' });
 }
@@ -212,6 +225,10 @@ export function addPlateLabel(plateNumber: number): MessageDescriptor {
 
 export function deletePlateLabel(plateNumber: number): MessageDescriptor {
   return msg({ message: `Delete plate ${plateNumber}`, context: 'Undo history entry' });
+}
+
+export function renamePlateLabel(plateNumber: number): MessageDescriptor {
+  return msg({ message: `Rename plate ${plateNumber}`, context: 'Undo history entry' });
 }
 
 export function groupModelLabel(modelName: string): MessageDescriptor {

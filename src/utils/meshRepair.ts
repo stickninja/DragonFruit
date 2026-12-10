@@ -1,15 +1,15 @@
 /**
  * Frontend dispatcher for the DragonFruit mesh-repair engine.
  *
- * Under Tauri:
- *   - `repairFromPath(filePath)` — Rust reads the file directly (STL/OBJ/3MF/
- *     staged positions), runs analyze + repair, and leaves the repaired
- *     positions in the shared staging buffer. We then fetch those bytes back
- *     as a new Float32Array.
- *   - `repairFromGeometry(geometry)` — Uploads the existing
- *     `THREE.BufferGeometry` position buffer via the existing staging IPC
- *     (`stage_mesh_binary_set`) and runs `mesh_repair_staged`.
- *   - `classifyFromGeometry(geometry)` — Uploads geometry and runs
+ * Under Tauri every pass works on the native mesh store (`nativeMeshStore.ts`): a
+ * geometry goes in under an id, the command is told that id, and its result comes back
+ * under an id of its own that is read once and dropped. Passes in flight at the same
+ * time each work on their own mesh, so nothing here queues them.
+ *   - `repairFromPath(filePath)` — Rust reads the file directly (STL/OBJ/3MF),
+ *     runs analyze + repair, and returns the repaired positions.
+ *   - `repairFromGeometry(geometry)` — Stores the geometry and runs
+ *     `mesh_repair_staged` on it.
+ *   - `classifyFromGeometry(geometry)` — Stores the geometry and runs
  *     `mesh_classify_staged`, a lightweight model/support section classifier
  *     that does not execute the heavy repair pipeline.
  *
@@ -17,11 +17,12 @@
  * the WASM Manifold repair path.
  */
 import * as THREE from 'three';
+import { loadTauriCore } from './tauriMeshBridge';
 import {
-  expandGeometryToTriangleSoup,
-  loadTauriCore,
-  readPositionsFromCommand,
-} from './tauriMeshBridge';
+  openNativeMeshClient,
+  takeResultPositions,
+  withNativeMesh,
+} from './nativeMeshStore';
 
 export interface MeshAnalysisJson {
   triangle_count: number;
@@ -71,18 +72,49 @@ export interface MeshHealthReport {
   /** Specific manifold_csg status string when `model_is_manifold` is false. */
   model_manifold_status?: string | null;
   residual_issues: string[];
+  /** Set when the mesh was repaired as a plate: one entry per part, each with its own verdict.
+   *  Empty for a single-object mesh, which is most of them. */
+  parts?: MeshRepairPartSummary[];
   fully_repaired: boolean;
+  /** True when the mesh in `post` came from the rebuild route rather than from the local pipeline:
+   *  the surface was resolved into a solid, which is a different object rather than the same one
+   *  repaired, so the before/after numbers describe two meshes rather than one mesh twice. */
+  rebuilt: boolean;
   /** True when the run stopped at a stage boundary because the caller asked. */
   cancelled: boolean;
   total_ms: number;
 }
 
+/** One part of a plate, and what repairing it on its own came to. */
+export interface MeshRepairPartSummary {
+  index: number;
+  triangles_before: number;
+  triangles_after: number;
+  fully_repaired: boolean;
+  residual_issues: string[];
+}
+
 export interface MeshRepairOptions {
-  weldEpsilon?: number;
+  weldToleranceMm?: number;
   fillHolesMaxEdges?: number;
   keepLargestNComponents?: number | null;
   repairOrientation?: boolean;
   resolveSelfIntersections?: boolean;
+  /**
+   * Cut the edges no winding assignment can satisfy, as a last resort after every other pass.
+   *
+   * Off by default: it settles the winding class with geometry — the region is one face from each
+   * unsatisfiable edge, and the vertices it shares with the rest of the surface are duplicated.
+   * Kept only when it helps. Measured on `Gusano_de_Dune_70%.stl`: winding 1,374 -> 0, non-manifold
+   * edges 196 -> 97, pinched vertices 338 -> 188.
+   */
+  cutUnsatisfiableEdges?: boolean;
+  /**
+   * Let the repair fall back to the surface-to-solid rebuild when the local pipeline cannot settle
+   * the mesh. On by default, and judged: kept only when it is fully repaired or strictly better.
+   * The surface moves when it runs, and the report says so.
+   */
+  allowRebuild?: boolean;
   assumeSupportGeometry?: boolean;
 }
 
@@ -136,6 +168,7 @@ interface RawMeshHealthReport extends UnknownRecord {
   model_is_manifold?: unknown;
   model_manifold_status?: unknown;
   residual_issues?: unknown;
+  rebuilt?: unknown;
   fully_repaired?: unknown;
   cancelled?: unknown;
   total_ms?: unknown;
@@ -217,7 +250,20 @@ function normalizeMeshHealthReport(input: unknown): MeshHealthReport {
       : null,
     model_is_manifold: typeof raw.model_is_manifold === 'boolean' ? raw.model_is_manifold : null,
     model_manifold_status: typeof raw.model_manifold_status === 'string' ? raw.model_manifold_status : null,
+    rebuilt: asBoolean(raw.rebuilt),
     residual_issues: asStringArray(raw.residual_issues),
+    parts: Array.isArray(raw.parts)
+      ? raw.parts.map((entry) => {
+        const part = asRecord(entry);
+        return {
+          index: asNumber(part.index),
+          triangles_before: asNumber(part.triangles_before),
+          triangles_after: asNumber(part.triangles_after),
+          fully_repaired: asBoolean(part.fully_repaired),
+          residual_issues: asStringArray(part.residual_issues),
+        };
+      })
+      : [],
     fully_repaired: asBoolean(raw.fully_repaired),
     cancelled: asBoolean(raw.cancelled),
     total_ms: asNumber(raw.total_ms),
@@ -253,13 +299,67 @@ export async function repairFromPath(
   }
 
   try {
+    const clientId = await openNativeMeshClient(core);
     const reportJson = await core.invoke<string>('mesh_repair_from_path', {
       filePath,
       optionsJson,
       progressToken: token,
+      clientId,
     });
-    const report = normalizeMeshHealthReport(JSON.parse(reportJson));
-    const positions = await readPositionsFromCommand(core.invoke, 'mesh_repair_read_positions');
+    const raw: unknown = JSON.parse(reportJson);
+    const report = normalizeMeshHealthReport(raw);
+    const positions = await takeResultPositions(core, raw, 'mesh_repair_from_path');
+    return { report, positions };
+  } finally {
+    unlisten?.();
+  }
+}
+
+/**
+ * Repairs a plate part by part: the shells that meet stay together as one object, each object is
+ * repaired on its own, and the result comes back as one mesh with a verdict per object.
+ *
+ * The difference from {@link repairFromPath} is the unit. A file that is 25 objects gets one verdict
+ * for all of them from the whole-file pass, which says nothing about which object is the problem;
+ * this returns the same shape with `report.parts` filled in, so a caller can say "26 of 39 parts
+ * repaired" and name the ones that are not. Returns null outside Tauri, or when the mesh is one
+ * object (in which case `repairFromPath` is the right call).
+ */
+export async function repairPartsFromPath(
+  filePath: string,
+  options: MeshRepairOptions = {},
+  sink?: MeshRepairProgressSink,
+): Promise<MeshRepairResult | null> {
+  const core = await loadTauriCore();
+  if (!core) return null;
+  const optionsPayload = {
+    ...options,
+    assume_support_geometry: options.assumeSupportGeometry,
+  };
+  const optionsJson = JSON.stringify(optionsPayload);
+
+  const wantsProgress = Boolean(sink?.onProgress || sink?.onToken);
+  const token = wantsProgress ? crypto.randomUUID() : null;
+  let unlisten: (() => void) | null = null;
+  if (token && sink) {
+    sink.onToken?.(token);
+    unlisten = await core.listen<MeshRepairProgress>('mesh-repair-progress', (event) => {
+      const progress = event.payload;
+      if (progress && progress.token === token) sink.onProgress?.(progress);
+    });
+  }
+
+  try {
+    const clientId = await openNativeMeshClient(core);
+    const reportJson = await core.invoke<string>('mesh_repair_parts_from_path', {
+      filePath,
+      optionsJson,
+      progressToken: token,
+      clientId,
+    });
+    const raw: unknown = JSON.parse(reportJson);
+    const report = normalizeMeshHealthReport(raw);
+    const positions = await takeResultPositions(core, raw, 'mesh_repair_parts_from_path');
     return { report, positions };
   } finally {
     unlisten?.();
@@ -275,13 +375,13 @@ export async function repairFromPath(
 export async function loadMeshFromPath(filePath: string): Promise<Float32Array | null> {
   const core = await loadTauriCore();
   if (!core) return null;
-  await core.invoke<void>('mesh_load_from_path', { filePath });
-  return readPositionsFromCommand(core.invoke, 'mesh_repair_read_positions');
+  const clientId = await openNativeMeshClient(core);
+  const meshId = await core.invoke<string>('mesh_load_from_path', { filePath, clientId });
+  return takeResultPositions(core, { meshId }, 'mesh_load_from_path');
 }
 
 /**
- * Uploads a geometry to the Rust staging buffer and runs analysis only —
- * no repair is performed and the staged buffer retains the original positions.
+ * Runs analysis only on a geometry: no repair is performed.
  * Returns null if not running under Tauri.
  */
 export async function analyzeFromGeometry(
@@ -293,15 +393,10 @@ export async function analyzeFromGeometry(
   const posAttr = geometry.getAttribute('position') as THREE.BufferAttribute | null;
   if (!posAttr) throw new Error('analyzeFromGeometry: geometry has no position attribute');
 
-  const soup = expandGeometryToTriangleSoup(geometry);
-  const bytes = new Uint8Array(soup.buffer, soup.byteOffset, soup.byteLength);
-
-  await core.invoke('stage_mesh_binary_set', bytes, {
-    headers: { 'Content-Type': 'application/octet-stream' },
+  return withNativeMesh(core, geometry, async (meshId) => {
+    const analysisJson = await core.invoke<string>('mesh_analyze_staged', { meshId });
+    return normalizeMeshAnalysis(JSON.parse(analysisJson));
   });
-
-  const analysisJson = await core.invoke<string>('mesh_analyze_staged');
-  return normalizeMeshAnalysis(JSON.parse(analysisJson));
 }
 
 /**
@@ -376,15 +471,6 @@ export async function repairFromGeometry(
   const posAttr = geometry.getAttribute('position') as THREE.BufferAttribute | null;
   if (!posAttr) throw new Error('repairFromGeometry: geometry has no position attribute');
 
-  // Normalize to a contiguous Float32Array (handle indexed geometry by
-  // expanding to triangle soup).
-  const soup = expandGeometryToTriangleSoup(geometry);
-  const bytes = new Uint8Array(soup.buffer, soup.byteOffset, soup.byteLength);
-
-  await core.invoke('stage_mesh_binary_set', bytes, {
-    headers: { 'Content-Type': 'application/octet-stream' },
-  });
-
   const optionsPayload = {
     ...options,
     assume_support_geometry: options.assumeSupportGeometry,
@@ -402,13 +488,17 @@ export async function repairFromGeometry(
   }
 
   try {
-    const reportJson = await core.invoke<string>('mesh_repair_staged', {
-      optionsJson,
-      progressToken: token,
+    return await withNativeMesh(core, geometry, async (meshId) => {
+      const reportJson = await core.invoke<string>('mesh_repair_staged', {
+        optionsJson,
+        progressToken: token,
+        meshId,
+      });
+      const raw: unknown = JSON.parse(reportJson);
+      const report = normalizeMeshHealthReport(raw);
+      const positions = await takeResultPositions(core, raw, 'mesh_repair_staged');
+      return { report, positions };
     });
-    const report = normalizeMeshHealthReport(JSON.parse(reportJson));
-    const positions = await readPositionsFromCommand(core.invoke, 'mesh_repair_read_positions');
-    return { report, positions };
   } finally {
     unlisten?.();
   }
@@ -416,7 +506,7 @@ export async function repairFromGeometry(
 
 /**
  * Runs a lightweight model/support section classifier over an existing
- * THREE.BufferGeometry by staging positions and invoking `mesh_classify_staged`.
+ * THREE.BufferGeometry by storing it and invoking `mesh_classify_staged` on it.
  * This does not run the expensive repair pipeline.
  */
 export async function classifyFromGeometry(
@@ -429,24 +519,21 @@ export async function classifyFromGeometry(
   const posAttr = geometry.getAttribute('position') as THREE.BufferAttribute | null;
   if (!posAttr) throw new Error('classifyFromGeometry: geometry has no position attribute');
 
-  const soup = expandGeometryToTriangleSoup(geometry);
-  const bytes = new Uint8Array(soup.buffer, soup.byteOffset, soup.byteLength);
-
-  await core.invoke('stage_mesh_binary_set', bytes, {
-    headers: { 'Content-Type': 'application/octet-stream' },
-  });
-
   const optionsPayload = {
     ...options,
     assume_support_geometry: options.assumeSupportGeometry,
   };
   const optionsJson = JSON.stringify(optionsPayload);
-  const reportJson = await core.invoke<string>('mesh_classify_staged', {
-    optionsJson,
+  return withNativeMesh(core, geometry, async (meshId) => {
+    const reportJson = await core.invoke<string>('mesh_classify_staged', {
+      optionsJson,
+      meshId,
+    });
+    const raw: unknown = JSON.parse(reportJson);
+    const report = normalizeMeshHealthReport(raw);
+    const positions = await takeResultPositions(core, raw, 'mesh_classify_staged');
+    return { report, positions };
   });
-  const report = normalizeMeshHealthReport(JSON.parse(reportJson));
-  const positions = await readPositionsFromCommand(core.invoke, 'mesh_repair_read_positions');
-  return { report, positions };
 }
 
 /**

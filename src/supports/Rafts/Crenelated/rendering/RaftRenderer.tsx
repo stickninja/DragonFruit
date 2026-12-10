@@ -2,6 +2,8 @@
 
 import React from 'react';
 import * as THREE from 'three';
+import { getSceneClipPlanes } from '@/features/slicing/sceneClipStore';
+import { supportAnswersPointer, SCENERY_DIM } from '@/features/scene/plates/plateInteractivity';
 import { useSyncExternalStore } from 'react';
 import { subscribe, getSnapshot } from '@/supports/state';
 import { getRaftSettings, subscribeToRaftStore } from '../RaftState';
@@ -10,6 +12,7 @@ import { collectModelPlateFootprint, type PlateFootprintSource } from '../geomet
 import { raftBandTopMm } from '../geometry/computeRaftFootprint';
 import { collectRaftBaseCirclesByModel, fromRaftModelKey } from '../raftFootprintCircles';
 import { noteActivity } from '@/utils/debug/heartbeatContext';
+import { assignFields } from '@/utils/compilerControlFlow';
 
 /**
  * RaftRenderer
@@ -19,10 +22,10 @@ import { noteActivity } from '@/utils/debug/heartbeatContext';
  * - Generates chamfered base mesh and renders it at Z=0 when enabled
  */
 interface RaftRendererProps {
-  clipLower?: number | null;
-  clipUpper?: number | null;
   passive?: boolean;
   colorized?: boolean;
+  /** Models on another bed: their raft dims and answers no pointer, like the model itself. */
+  pointerSceneryModelIds?: ReadonlySet<string>;
   hoverized?: boolean;
   ghostOpacity?: number;
   ghostRenderOrder?: number;
@@ -41,10 +44,9 @@ interface RaftRendererProps {
 const EMPTY_PLATE_CLEARANCE_TARGETS: readonly PlateFootprintSource[] = Object.freeze([]);
 
 export default function RaftRenderer({
-  clipLower = null,
-  clipUpper = null,
   passive = false,
   colorized = true,
+  pointerSceneryModelIds,
   hoverized = false,
   ghostOpacity = 1,
   ghostRenderOrder = 0,
@@ -125,24 +127,9 @@ export default function RaftRenderer({
     setImmediatePrepareActiveModelId((prev) => (prev === null ? prev : null));
   }, [immediatePrepareActiveModelId, passive, selectedModelIds]);
 
-  // Initialize clipping planes once (update in-place to avoid recreation)
-  const clippingPlanesRef = React.useRef<THREE.Plane[]>([]);
-
-  React.useEffect(() => {
-    const planes: THREE.Plane[] = [];
-
-    if (clipLower != null) {
-      planes.push(new THREE.Plane(new THREE.Vector3(0, 0, 1), -clipLower));
-    }
-
-    if (clipUpper != null) {
-      planes.push(new THREE.Plane(new THREE.Vector3(0, 0, -1), clipUpper));
-    }
-
-    clippingPlanesRef.current = planes;
-  }, [clipLower, clipUpper]);
-
-  const clippingPlanes = clippingPlanesRef.current;
+  // The scene's two shared planes: stable identity and length, so a scrub moves
+  // their constants without recompiling a material.
+  const clippingPlanes = getSceneClipPlanes();
 
   const selectedModelIdSet = React.useMemo(() => new Set(selectedModelIds), [selectedModelIds]);
   const excludedModelIdSet = React.useMemo(() => new Set(excludeModelIds.filter((id): id is string => Boolean(id))), [excludeModelIds]);
@@ -205,6 +192,7 @@ export default function RaftRenderer({
   const handleClick = React.useCallback((e: any) => {
     if (passive) return;
     const modelId = e?.object?.userData?.modelId;
+    if (!supportAnswersPointer(modelId, pointerSceneryModelIds)) return;
     if (!modelId || !onModelPointerSelect) return;
 
     e.stopPropagation();
@@ -214,7 +202,7 @@ export default function RaftRenderer({
     }
 
     onModelPointerSelect(modelId, e);
-  }, [onModelPointerSelect, passive]);
+  }, [onModelPointerSelect, passive, pointerSceneryModelIds]);
 
   const handlePointerMove = React.useCallback((e: any) => {
     if (passive) return;
@@ -284,33 +272,35 @@ export default function RaftRenderer({
         );
       const tintHex = isWall ? '#22c55e' : '#3b82f6';
       const nextColor = blendColor('#a3a3a3', tintHex, tintStrength);
+      if (!supportAnswersPointer(modelId ?? undefined, pointerSceneryModelIds)) {
+        nextColor.multiplyScalar(SCENERY_DIM);
+      }
       if (!material.color.equals(nextColor)) {
         material.color.copy(nextColor);
       }
 
       if (material.transparent !== raftTransparent) {
-        material.transparent = raftTransparent;
+        assignFields(material, { transparent: raftTransparent });
       }
 
       if (material.clippingPlanes !== clippingPlanes) {
-        material.clippingPlanes = clippingPlanes;
-        material.needsUpdate = true;
+        assignFields(material, { clippingPlanes, needsUpdate: true });
       }
 
       if (Math.abs(material.opacity - raftOpacity) > 1e-4) {
-        material.opacity = raftOpacity;
+        assignFields(material, { opacity: raftOpacity });
       }
 
       const nextDepthWrite = !raftTransparent;
       if (material.depthWrite !== nextDepthWrite) {
-        material.depthWrite = nextDepthWrite;
+        assignFields(material, { depthWrite: nextDepthWrite });
       }
 
       if (mesh.renderOrder !== ghostRenderOrder) {
-        mesh.renderOrder = ghostRenderOrder;
+        assignFields(mesh, { renderOrder: ghostRenderOrder });
       }
     }
-  }, [colorized, effectiveHoverModelId, effectiveVisualActiveModelId, hasSelectedModels, hoverized, raft.thickness, raftOpacity, raftTransparent, ghostRenderOrder, raftMeshes, selectedModelIdSet, clippingPlanes]);
+  }, [colorized, effectiveHoverModelId, effectiveVisualActiveModelId, hasSelectedModels, hoverized, raft.thickness, raftOpacity, raftTransparent, ghostRenderOrder, raftMeshes, selectedModelIdSet, clippingPlanes, pointerSceneryModelIds]);
 
   if (raft.bottomMode === 'off') return null;
   return <group ref={groupRef} position={[0, 0, 0]} onClick={navigationLodActive ? undefined : handleClick} onPointerMove={navigationLodActive ? undefined : handlePointerMove} onPointerOut={navigationLodActive ? undefined : handlePointerOut} />;

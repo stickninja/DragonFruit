@@ -4,6 +4,11 @@ How to find out where DragonFruit's time goes. Two halves: scaffolding that
 ships inside the app and reports from users' machines, and external profilers
 you point at your own machine when you need a call stack.
 
+The [render profiler](render-profiler.md) (Ctrl+Shift+P) is the first stop for a
+frame-budget complaint: it splits a frame into its render passes and reports CPU
+time, GPU time where measurable, draw calls and triangles for each. Use this
+page for stalls, long tasks and memory.
+
 ## In-app scaffolding
 
 ### Main-thread stall detector
@@ -119,11 +124,65 @@ GPU string, viewport, screen size and device pixel ratio.
 Without a header every report floats in a vacuum: a 12-second freeze means
 nothing until you know whether it happened on an M4 Max or a 2017 iMac.
 
-!!! warning "Nothing may be logged before `setup()`"
-    `tauri-plugin-log` attaches the `log` facade during its own plugin setup.
-    Any `log::info!` emitted earlier in `main()` is silently dropped — it does
-    not reach the file, or stdout, or anywhere. This is why the header is
-    emitted from inside `setup()`.
+> [!WARNING]
+> **Nothing may be logged before `setup()`.** `tauri-plugin-log` attaches the `log` facade during its own plugin setup.
+> Any `log::info!` emitted earlier in `main()` is silently dropped — it does
+> not reach the file, or stdout, or anywhere. This is why the header is
+> emitted from inside `setup()`.
+
+### Performance probes
+
+Four probes run in every build, started together from `src/utils/debug/perfProbes.ts`.
+Each writes one tagged line only when it has something to say, so a user's log
+answers "it feels slow" without a profiler:
+
+```
+[perf:canvas] scene canvas css=1180x790 buffer=2360x1580 scale=2.00 (3.7 MP/frame) webgl2 antialias=true msaaMax=4 gpuTimer=false
+[perf:camera] orbit 2140ms fps=24 p50=33ms p95=84ms max=140ms >50ms=9 >100ms=2 frames=51 css=1180x790 buffer=2360x1580 …
+[perf:interaction] click button[Build and tune supports] took 240ms to paint
+[perf:commits] react-dom: 64 commits in 1.0 s, up to 23 in one task (burst) — pointer: button[…] (300 ms ago)
+```
+
+- **canvas** (`canvasBuffer.ts`): the scene's drawing buffer when it appears and
+  whenever its size changes. On a Retina screen the buffer is the window size
+  times the device pixel ratio, which is the fill cost an old GPU pays per frame.
+- **camera** (`cameraFrameTiming.ts`): frame gaps for one camera gesture, from the
+  `picking-*-change` events. Gestures under 400 ms are skipped.
+- **interaction** (`slowInteractions.ts`): clicks and hotkeys that took 100 ms or
+  more to reach the next paint, the band below the stall threshold. Labels come
+  from test ids and accessibility attributes only.
+- **commits** (`reactCommitWatch.ts`): React commits counted through a minimal
+  DevTools global hook, installed from `src/instrumentation-client.ts` because
+  React reads the hook once when react-dom loads. A burst of 20 commits within
+  one task, or 30 a second for two seconds, is reported, then nothing for 10 s.
+  Bursts are delimited by tasks and the rate by elapsed time, because a hidden
+  window stops animation frames and throttles timers. DOM and react-three-fiber
+  commits are counted apart.
+
+### GPU selection on hybrid systems
+
+Windows laptops with an integrated GPU and a discrete GPU default the WebView2
+GPU process to the integrated one. `powerPreference: 'high-performance'` on a
+WebGL context is only a hint; Chromium cannot composite across GPUs on Windows,
+so the hint does not move the GPU process. Both windows therefore pass
+`--force_high_performance_gpu` through `additionalBrowserArgs` in
+`src-tauri/tauri.conf.json`, alongside wry's default
+`--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection` — setting the
+field replaces wry's defaults, so they have to be repeated. The flag needs
+WebView2 runtime 145 or newer; older runtimes ignore it. The `gpu=` field in the
+startup header is how to confirm which adapter the webview actually got.
+
+Every WebGL context should also request `powerPreference: 'high-performance'`:
+the main scene, the printing-layer preview and the export thumbnail capture.
+The only native GPU consumer is `dragonfruit-ao-gpu`, which already selects a
+`DiscreteGpu` adapter before falling back to an `IntegratedGpu`.
+
+If the webview still lands on an integrated or software adapter,
+`GpuPerformanceWarningModal` shows a dismissible warning with the manual
+Windows path (Settings → System → Display → Graphics → add
+`msedgewebview2.exe` → High performance). It is Windows-only, and "Don't show
+again" persists in `localStorage` under
+`df.gpu-performance-warning.v1.dismissed`.
 
 ### Asking a user for a report
 
@@ -136,9 +195,14 @@ the problem, and send `dragonfruit.log`.
 
 Every one of these cost a wasted test cycle before it was understood.
 
-**`console.log` from the webview never reaches `dragonfruit.log`.** `attachConsole`
-mirrors Rust records *into* the webview console; nothing travels the other way.
-Measurements meant for a log file must go through `@tauri-apps/plugin-log`.
+**`console.log` from the webview never reaches `dragonfruit.log`.** Only
+`console.warn`, `console.error`, uncaught errors and unhandled promise
+rejections are forwarded, tagged `[webview]`, by `src/components/AppLogger.tsx`.
+Measurements meant for a log file must go through `@tauri-apps/plugin-log`
+(`logToNativeFile` in `src/utils/nativeLog.ts`). Forwarding rides the same IPC
+as everything else, so a webview whose IPC is broken logs nothing; the backend
+notices that on its own when the splash is still up 20 s after the main window
+was created (`[startup]` warning in `src-tauri/src/main.rs`).
 
 **`Physical footprint (peak)` is reset** when WebKit relieves memory pressure, so
 reading it with `vmmap` after the fact reports a peak lower than the real one —
@@ -215,6 +279,17 @@ reports and a batch that filters its input — zero-length shafts are not drawn 
 would otherwise shift every index against the drawn list. Give raycast-only
 merged geometries a bounds tree.
 
+**Another bed's scaffolding is out of the pointer path entirely.** A model standing on a bed
+that is not the one being worked on — "scenery", computed by `sceneryModelIds` in
+`src/features/scene/plates/plateInteractivity.ts` — is dimmed to 40% and its mesh gets a
+no-op `raycast`, so R3F's per-move walk over the interaction list costs it a function call.
+Its supports and raft follow the same rule rather than being tested and discarded: the
+shafts and contact cones of those models are filtered out of the hover indexes, so the
+batches still draw them but a pointer sweep over another bed's plate of supports does not
+walk its cells at all, and the raft meshes lose their handlers. That matters because the
+support batches are the one shape a per-move raycast cannot avoid entirely — a batch spans
+the whole plate, which is what the grid index above exists to bound.
+
 **A grid belongs to a mesh, not to a kind of primitive.** The shafts, roots,
 joints and cones are drawn by four different components, and three of them split
 their instances into buckets by geometry parameters — hundreds of small meshes,
@@ -241,6 +316,18 @@ process, editing the worktree restarted the app under a running test, the stall
 detector invented hundreds of freezes, and the progress reporting doubled the
 runtime. When a measurement surprises you, question the instrument before the
 code.
+
+### Scene loads: three runs, then a median
+
+A scene load reports itself in `dragonfruit.log` as one line — `[voxl] load: parse …,
+build …, place …, commit …, total …` — with per-model halves beside it (`native
+payload … round trip …`, `parsed, refined and encoded in …`, and the prep/BVH/planes
+phases). Read the *split* before the total: the per-model lines are mechanism
+measurements (megabytes, milliseconds of a named phase) and they repeat within a few
+percent, while the total swings by ~12% between runs of the same build. Any change
+worth under two seconds needs three runs and a median, and only one instance may be
+running: the log file is shared and a second window on the same machine takes both CPU
+and GPU from the first.
 
 ## External profilers
 
@@ -349,12 +436,12 @@ successive captures. For a flame graph:
 Note that `sample` aggregates: you get totals, not a timeline. Take one capture
 per phase if you need the sequence.
 
-!!! warning "JIT frames are not symbolicated"
-    Application JavaScript appears as `???  (in <unknown binary>)`. Neither
-    `sample` nor Instruments can symbolicate JavaScriptCore's JIT output. These
-    tools tell you *where in WebKit* you are — event dispatch, GC, compositing —
-    not which of your functions is responsible. For that, use the Web Inspector
-    profiler, or profile the plain web build in Chrome.
+> [!WARNING]
+> **JIT frames are not symbolicated.** Application JavaScript appears as `???  (in <unknown binary>)`. Neither
+> `sample` nor Instruments can symbolicate JavaScriptCore's JIT output. These
+> tools tell you *where in WebKit* you are — event dispatch, GC, compositing —
+> not which of your functions is responsible. For that, use the Web Inspector
+> profiler, or profile the plain web build in Chrome.
 
 ### Reading a WebKit sample
 

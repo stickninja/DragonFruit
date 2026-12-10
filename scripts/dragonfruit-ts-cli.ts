@@ -15,17 +15,36 @@
  *   npx tsx scripts/dragonfruit-ts-cli.ts support list scene.voxl --json
  */
 
-import { readFileSync, writeFileSync, statSync } from 'fs';
+// First, before anything that reaches `src/`: the support state and its history
+// labels use the Lingui macros, which only a build compiles away. These are the
+// stubs `npm test` loads for the same reason. The CLI runs as CommonJS under tsx,
+// so the imports below are resolved one after another, after this has run.
+import './test-unit/register.mjs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, statSync } from 'fs';
+import { tmpdir } from 'os';
+import { fileURLToPath } from 'url';
 import { basename, resolve, dirname } from 'path';
-import { execFileSync, execSync } from 'child_process';
+import { execFileSync } from 'child_process';
+import { createHash } from 'crypto';
 import { createRequire } from 'module';
 import { v4 as uuidv4 } from 'uuid';
 import { parseVoxlAuto } from '../src/features/scene/voxl/codec';
-import { serializeVoxlDocumentV2 } from '../src/features/scene/voxl/codec-v2';
+import { decodeVoxlBodyChunk, serializeVoxlDocumentV2 } from '../src/features/scene/voxl/codec-v2';
+import { reportAddressesTriangleSoup } from '../src/features/scene/voxl/classification';
+import {
+  DYNAMIC_PLATE_ORDERING,
+  VOXL_PLATE_ORDERING_EXTENSION,
+  VOXL_PLATE_ORIGIN_EXTENSION,
+  readPlateOrdering,
+  readPlateOriginMode,
+} from '../src/features/scene/plates/plateCascade';
+import { computePlateFrames, plateSliceScope, resolveModelPlateId, type PlateSliceScope } from '../src/features/scene/plates/plateLayout';
 import type {
   BuildVoxlDocumentInput,
+  PrecompressedChunk,
   VoxlDocumentV1,
   VoxlModelEntry,
+  VoxlModelRuntimeLike,
 } from '../src/features/scene/voxl/types';
 import type {
   DragonfruitImportFormat,
@@ -36,11 +55,26 @@ import type {
   Brace,
   Knot,
   Vec3,
-  SupportEntity,
+  Kickstand,
+  BezierSegment,
+  Segment,
 } from '../src/supports/types';
+import type { KickstandBuildResult } from '../src/supports/SupportTypes/Kickstand/types';
 import type { AaPreset } from '../src/features/slicing/autoAaPhysics';
 import type { SceneSliceModelInput } from './cli/sceneSliceMesh';
+import { removeModelFromDocument } from './cli/sceneRemoveModel';
 import type { RaftSettings } from '../src/supports/Rafts/Crenelated/RaftTypes';
+
+/** A fresh scratch directory under the OS temp dir (not `/tmp`, which Windows lacks). */
+function makeTempDir(prefix: string): string {
+  return mkdtempSync(resolve(tmpdir(), prefix));
+}
+
+/** The release build of the Rust CLI beside this script, with the platform's extension. */
+function rustCliPath(): string {
+  const exe = process.platform === 'win32' ? 'dragonfruit-cli.exe' : 'dragonfruit-cli';
+  return resolve(dirname(fileURLToPath(import.meta.url)), '../rust/dragonfruit-cli/target/release', exe);
+}
 
 // ---------------------------------------------------------------------------
 // VOXL File I/O
@@ -55,46 +89,97 @@ let LOADED_MESH_BYTES = new Map<string, Uint8Array>();
 // decimated"; the slice path prefers these over the decimated MESH bytes so it
 // slices the same geometry the GUI would.
 let LOADED_ORIG_BYTES = new Map<string, Uint8Array>();
-function loadVoxl(path: string): VoxlDocumentV1 {
+// The same originals as stored (compressed), keyed by model id, so a save writes
+// them back as they were instead of inflating and recompressing them.
+let LOADED_ORIG_CHUNKS = new Map<string, PrecompressedChunk>();
+// Raw BODY chunks (split 3MF bodies), keyed by model id.
+let LOADED_BODY_CHUNKS = new Map<string, Uint8Array>();
+async function loadVoxl(path: string): Promise<VoxlDocumentV1> {
   const raw = readFileSync(path);
-  const result = parseVoxlAuto(raw);
+  const result = await parseVoxlAuto(raw);
   LOADED_MESH_BYTES = result.meshBytes;
   LOADED_ORIG_BYTES = result.originalMeshBytes ?? new Map();
+  LOADED_ORIG_CHUNKS = result.originalMeshChunks ?? new Map();
+  LOADED_BODY_CHUNKS = result.bodyChunks ?? new Map();
   return result.document;
 }
 
 /**
- * Adapt the in-memory V1-shaped document to the V2 writer's input.
- *
- * The writer keys pre-decoded mesh bytes by model *index*; `loadVoxl` holds
- * them by model *id*. A model with no loaded bytes keeps its `mesh` ref
- * unchanged (the writer emits no MESH chunk for its index).
+ * Give `copyId` the geometry `sourceId` was loaded with: its mesh, its original
+ * and its split bodies. A copy has a new id, and the save looks geometry up by
+ * id, so without this it is written with no mesh at all. Sharing the bytes also
+ * lets the writer store the copy's mesh in the source's chunk.
  */
-function toBuildInput(doc: VoxlDocumentV1): { input: BuildVoxlDocumentInput; meshBytes: Map<number, Uint8Array> } {
+function shareLoadedGeometry(sourceId: string, copyId: string): void {
+  const mesh = LOADED_MESH_BYTES.get(sourceId);
+  if (mesh) LOADED_MESH_BYTES.set(copyId, mesh);
+  const original = LOADED_ORIG_BYTES.get(sourceId);
+  if (original) LOADED_ORIG_BYTES.set(copyId, original);
+  const originalChunk = LOADED_ORIG_CHUNKS.get(sourceId);
+  if (originalChunk) LOADED_ORIG_CHUNKS.set(copyId, originalChunk);
+  const bodies = LOADED_BODY_CHUNKS.get(sourceId);
+  if (bodies) LOADED_BODY_CHUNKS.set(copyId, bodies);
+}
+
+type VoxlSaveSource = {
+  input: BuildVoxlDocumentInput;
+  meshBytes: Map<number, Uint8Array>;
+  sha256: Map<number, string>;
+  originals: Map<number, PrecompressedChunk>;
+};
+
+/**
+ * Adapt the in-memory V1-shaped document to the V2 writer's input, handing back
+ * everything `loadVoxl` read (ADR-0045 rule 6: a CLI save keeps every field).
+ *
+ * The writer keys pre-decoded mesh bytes, their hashes and the originals by model
+ * *index*; `loadVoxl` holds them by model *id*. A model with no loaded bytes keeps
+ * its `mesh` ref unchanged (the writer emits no MESH chunk for its index). The
+ * hashes are what let the writer store a mesh several models share only once.
+ */
+function toBuildInput(doc: VoxlDocumentV1): VoxlSaveSource {
   const meshBytes = new Map<number, Uint8Array>();
-  doc.models.forEach((model, index) => {
+  const sha256 = new Map<number, string>();
+  const originals = new Map<number, PrecompressedChunk>();
+  const models: VoxlModelRuntimeLike[] = doc.models.map((model, index) => {
     const bytes = LOADED_MESH_BYTES.get(model.id);
-    if (bytes) meshBytes.set(index, bytes);
+    if (bytes) {
+      meshBytes.set(index, bytes);
+      sha256.set(index, createHash('sha256').update(bytes).digest('hex'));
+    }
+    const original = LOADED_ORIG_CHUNKS.get(model.id);
+    if (original) originals.set(index, original);
+    const bodyChunk = LOADED_BODY_CHUNKS.get(model.id);
+    if (!bodyChunk) return model;
+    const { center, bodies } = decodeVoxlBodyChunk(bodyChunk);
+    return { ...model, bodies, bodyCenter: center };
   });
 
   const input: BuildVoxlDocumentInput = {
-    models: doc.models,
+    models,
     activeModelId: doc.scene.activeModelId,
     selectedModelIds: doc.scene.selectedModelIds,
+    plates: doc.scene.plates,
+    activePlateId: doc.scene.activePlateId,
     supports: doc.supports,
     extensions: doc.extensions,
+    ...(doc.materials ? { materials: doc.materials } : {}),
     meta: {
       generator: doc.meta.generator,
       generatorVersion: doc.meta.generatorVersion,
+      printer: doc.meta.printer,
     },
   };
 
-  return { input, meshBytes };
+  return { input, meshBytes, sha256, originals };
 }
 
 async function saveVoxl(path: string, doc: VoxlDocumentV1): Promise<void> {
-  const { input, meshBytes } = toBuildInput(doc);
-  const bytes = await serializeVoxlDocumentV2(input, meshBytes);
+  const { input, meshBytes, sha256, originals } = toBuildInput(doc);
+  const bytes = await serializeVoxlDocumentV2(input, meshBytes, sha256, {
+    precompressedOriginal: originals,
+    embedOriginalMesh: true,
+  });
   writeFileSync(path, bytes);
 }
 
@@ -139,6 +224,26 @@ function parseVec3(s: string): Vec3 {
   return { x: parts[0], y: parts[1], z: parts[2] };
 }
 
+/**
+ * Short flags and old spellings, by the name the commands read. `--o` was the
+ * only spelling of the output flag until `-o` and `--output` worked, so scripts
+ * that still pass it keep working.
+ */
+const FLAG_ALIASES: Record<string, string> = { o: 'output' };
+
+/** `--name`, or a single letter such as `-o`. A value like `-10,20,0` is not a flag. */
+function isFlag(arg: string): boolean {
+  return arg.startsWith('--') || /^-[A-Za-z]$/.test(arg);
+}
+
+/**
+ * A kickstand's id. Scenes store the whole build result; a bare kickstand is
+ * matched too, as the CLI always has.
+ */
+function kickstandId(k: KickstandBuildResult | Kickstand): string | undefined {
+  return 'kickstand' in k ? k.kickstand?.id : k.id;
+}
+
 function parseArgs(argv: string[]): { command: string; subcommand: string; positional: string[]; flags: Record<string, string | boolean> } {
   const command = argv[0] ?? '';
   const subcommand = argv[1] ?? '';
@@ -148,10 +253,11 @@ function parseArgs(argv: string[]): { command: string; subcommand: string; posit
   let i = 2;
   while (i < argv.length) {
     const arg = argv[i];
-    if (arg.startsWith('--')) {
-      const key = arg.slice(2);
+    if (isFlag(arg)) {
+      const name = arg.replace(/^--?/, '');
+      const key = FLAG_ALIASES[name] ?? name;
       const next = argv[i + 1];
-      if (next && !next.startsWith('--')) {
+      if (next && !isFlag(next)) {
         flags[key] = next;
         i += 2;
       } else {
@@ -201,7 +307,7 @@ function jsonOutput(flags: Record<string, string | boolean>): boolean {
 // ---------------------------------------------------------------------------
 
 async function sceneCreate(args: ReturnType<typeof parseArgs>): Promise<void> {
-  const output = requireFlag(args.flags, 'o');
+  const output = requireFlag(args.flags, 'output');
   const doc = createEmptyDoc();
   await saveVoxl(output, doc);
   if (jsonOutput(args.flags)) {
@@ -215,7 +321,7 @@ async function sceneAddModel(args: ReturnType<typeof parseArgs>): Promise<void> 
   const voxlPath = args.positional[0];
   if (!voxlPath) throw new Error('Usage: scene add-model <scene.voxl> --mesh <path>');
 
-  const doc = loadVoxl(voxlPath);
+  const doc = await loadVoxl(voxlPath);
   const meshPath = requireFlag(args.flags, 'mesh');
   const name = optionalFlag(args.flags, 'name') ?? basename(meshPath, '.stl');
   const posStr = optionalFlag(args.flags, 'position');
@@ -255,22 +361,11 @@ async function sceneRemoveModel(args: ReturnType<typeof parseArgs>): Promise<voi
   const voxlPath = args.positional[0];
   if (!voxlPath) throw new Error('Usage: scene remove-model <scene.voxl> --id <id>');
 
-  const doc = loadVoxl(voxlPath);
+  const doc = await loadVoxl(voxlPath);
   const id = requireFlag(args.flags, 'id');
 
   const before = doc.models.length;
-  doc.models = doc.models.filter((m) => m.id !== id);
-
-  // Clean supports referencing this model
-  const s = doc.supports;
-  s.roots = s.roots.filter((r) => r.modelId !== id);
-  s.trunks = s.trunks.filter((t) => t.modelId !== id);
-  s.branches = s.branches.filter((b) => b.modelId !== id);
-  s.leaves = s.leaves.filter((l) => l.modelId !== id);
-  s.braces = s.braces.filter((b) => b.modelId !== id);
-
-  if (doc.scene.activeModelId === id) doc.scene.activeModelId = null;
-  doc.scene.selectedModelIds = doc.scene.selectedModelIds.filter((sid) => sid !== id);
+  removeModelFromDocument(doc, id);
 
   await saveVoxl(voxlPath, doc);
 
@@ -281,11 +376,11 @@ async function sceneRemoveModel(args: ReturnType<typeof parseArgs>): Promise<voi
   }
 }
 
-function sceneListModels(args: ReturnType<typeof parseArgs>): void {
+async function sceneListModels(args: ReturnType<typeof parseArgs>): Promise<void> {
   const voxlPath = args.positional[0];
   if (!voxlPath) throw new Error('Usage: scene list-models <scene.voxl>');
 
-  const doc = loadVoxl(voxlPath);
+  const doc = await loadVoxl(voxlPath);
 
   if (jsonOutput(args.flags)) {
     console.log(JSON.stringify({
@@ -312,7 +407,7 @@ async function sceneTransformModel(args: ReturnType<typeof parseArgs>): Promise<
   const voxlPath = args.positional[0];
   if (!voxlPath) throw new Error('Usage: scene transform-model <scene.voxl> --id <id>');
 
-  const doc = loadVoxl(voxlPath);
+  const doc = await loadVoxl(voxlPath);
   const id = requireFlag(args.flags, 'id');
   const model = doc.models.find((m) => m.id === id);
   if (!model) throw new Error(`Model '${id}' not found`);
@@ -338,7 +433,7 @@ async function sceneDuplicate(args: ReturnType<typeof parseArgs>): Promise<void>
   const voxlPath = args.positional[0];
   if (!voxlPath) throw new Error('Usage: scene duplicate <scene.voxl> --id <id>');
 
-  const doc = loadVoxl(voxlPath);
+  const doc = await loadVoxl(voxlPath);
   const id = requireFlag(args.flags, 'id');
   const count = parseInt(optionalFlag(args.flags, 'count') ?? '1', 10);
   const offsetStr = optionalFlag(args.flags, 'offset') ?? '20,0,0';
@@ -355,6 +450,7 @@ async function sceneDuplicate(args: ReturnType<typeof parseArgs>): Promise<void>
     copy.transform.position.x += offset.x * i;
     copy.transform.position.y += offset.y * i;
     copy.transform.position.z += offset.z * i;
+    shareLoadedGeometry(source.id, copy.id);
     doc.models.push(copy);
     newIds.push(copy.id);
   }
@@ -376,7 +472,7 @@ async function supportAddTrunk(args: ReturnType<typeof parseArgs>): Promise<void
   const voxlPath = args.positional[0];
   if (!voxlPath) throw new Error('Usage: support add-trunk <scene.voxl> --model-id <id> --position x,y,z');
 
-  const doc = loadVoxl(voxlPath);
+  const doc = await loadVoxl(voxlPath);
   const modelId = requireFlag(args.flags, 'model-id');
   const posStr = requireFlag(args.flags, 'position');
   const pos = parseVec3(posStr);
@@ -422,7 +518,7 @@ async function supportAddBranch(args: ReturnType<typeof parseArgs>): Promise<voi
   const voxlPath = args.positional[0];
   if (!voxlPath) throw new Error('Usage: support add-branch <scene.voxl> --model-id <id> --parent-knot-id <id>');
 
-  const doc = loadVoxl(voxlPath);
+  const doc = await loadVoxl(voxlPath);
   const modelId = requireFlag(args.flags, 'model-id');
   const parentKnotId = requireFlag(args.flags, 'parent-knot-id');
   const diameter = parseFloat(optionalFlag(args.flags, 'diameter') ?? '1.0');
@@ -456,7 +552,7 @@ async function supportAddLeaf(args: ReturnType<typeof parseArgs>): Promise<void>
   const voxlPath = args.positional[0];
   if (!voxlPath) throw new Error('Usage: support add-leaf <scene.voxl> --model-id <id> --parent-knot-id <id> --contact x,y,z --normal x,y,z');
 
-  const doc = loadVoxl(voxlPath);
+  const doc = await loadVoxl(voxlPath);
   const modelId = requireFlag(args.flags, 'model-id');
   const parentKnotId = requireFlag(args.flags, 'parent-knot-id');
   const contact = parseVec3(requireFlag(args.flags, 'contact'));
@@ -492,7 +588,7 @@ async function supportAddBrace(args: ReturnType<typeof parseArgs>): Promise<void
   const voxlPath = args.positional[0];
   if (!voxlPath) throw new Error('Usage: support add-brace <scene.voxl> --model-id <id> --start-knot <id> --end-knot <id>');
 
-  const doc = loadVoxl(voxlPath);
+  const doc = await loadVoxl(voxlPath);
   const modelId = requireFlag(args.flags, 'model-id');
   const startKnotId = requireFlag(args.flags, 'start-knot');
   const endKnotId = requireFlag(args.flags, 'end-knot');
@@ -521,7 +617,7 @@ async function supportAddKnot(args: ReturnType<typeof parseArgs>): Promise<void>
   const voxlPath = args.positional[0];
   if (!voxlPath) throw new Error('Usage: support add-knot <scene.voxl> --parent-shaft-id <id> --position x,y,z');
 
-  const doc = loadVoxl(voxlPath);
+  const doc = await loadVoxl(voxlPath);
   const parentShaftId = requireFlag(args.flags, 'parent-shaft-id');
   const pos = parseVec3(requireFlag(args.flags, 'position'));
   const t = parseFloat(optionalFlag(args.flags, 't') ?? '0.5');
@@ -548,7 +644,7 @@ async function supportRemove(args: ReturnType<typeof parseArgs>): Promise<void> 
   const voxlPath = args.positional[0];
   if (!voxlPath) throw new Error('Usage: support remove <scene.voxl> --id <id>');
 
-  const doc = loadVoxl(voxlPath);
+  const doc = await loadVoxl(voxlPath);
   const id = requireFlag(args.flags, 'id');
   const s = doc.supports;
 
@@ -562,7 +658,7 @@ async function supportRemove(args: ReturnType<typeof parseArgs>): Promise<void> 
     s.branches = s.branches.filter((b) => !knotIds.includes(b.parentKnotId));
     s.leaves = s.leaves.filter((l) => !knotIds.includes(l.parentKnotId));
     s.braces = s.braces.filter((b) => !knotIds.includes(b.startKnotId) && !knotIds.includes(b.endKnotId));
-    if (s.kickstands) s.kickstands = s.kickstands.filter((k: any) => !knotIds.includes(k.hostKnot?.id));
+    if (s.kickstands) s.kickstands = s.kickstands.filter((k) => !knotIds.includes(k.hostKnot?.id));
     // Recurse: branches are shafts too
     if (branchIds.length > 0) cascadeRemoveByShaftIds(branchIds);
   };
@@ -589,8 +685,7 @@ async function supportRemove(args: ReturnType<typeof parseArgs>): Promise<void> 
     s.leaves = s.leaves.filter((l) => l.id !== id);
     s.braces = s.braces.filter((b) => b.id !== id);
     s.knots = s.knots.filter((k) => k.id !== id);
-    if (s.kickstands) s.kickstands = s.kickstands.filter((k: any) =>
-      (k.kickstand?.id ?? k.id) !== id);
+    if (s.kickstands) s.kickstands = s.kickstands.filter((k) => kickstandId(k) !== id);
   }
 
   await saveVoxl(voxlPath, doc);
@@ -602,11 +697,11 @@ async function supportRemove(args: ReturnType<typeof parseArgs>): Promise<void> 
   }
 }
 
-function supportList(args: ReturnType<typeof parseArgs>): void {
+async function supportList(args: ReturnType<typeof parseArgs>): Promise<void> {
   const voxlPath = args.positional[0];
   if (!voxlPath) throw new Error('Usage: support list <scene.voxl>');
 
-  const doc = loadVoxl(voxlPath);
+  const doc = await loadVoxl(voxlPath);
   const s = doc.supports;
 
   if (jsonOutput(args.flags)) {
@@ -634,11 +729,11 @@ function supportList(args: ReturnType<typeof parseArgs>): void {
 // Scene load/save (raw VOXL dump)
 // ---------------------------------------------------------------------------
 
-function sceneLoad(args: ReturnType<typeof parseArgs>): void {
+async function sceneLoad(args: ReturnType<typeof parseArgs>): Promise<void> {
   const voxlPath = args.positional[0];
   if (!voxlPath) throw new Error('Usage: scene load <scene.voxl>');
 
-  const doc = loadVoxl(voxlPath);
+  const doc = await loadVoxl(voxlPath);
 
   if (jsonOutput(args.flags)) {
     console.log(JSON.stringify(doc, null, 2));
@@ -660,7 +755,7 @@ async function supportUpdate(args: ReturnType<typeof parseArgs>): Promise<void> 
   const voxlPath = args.positional[0];
   if (!voxlPath) throw new Error('Usage: support update <scene.voxl> --id <id> [--diameter N] [--position x,y,z] [--tip-diameter N]');
 
-  const doc = loadVoxl(voxlPath);
+  const doc = await loadVoxl(voxlPath);
   const id = requireFlag(args.flags, 'id');
   const s = doc.supports;
   let found = false;
@@ -709,7 +804,7 @@ async function supportUpdate(args: ReturnType<typeof parseArgs>): Promise<void> 
     }
   }
   if (!found) for (const k of s.kickstands ?? []) {
-    if ((k as any).kickstand?.id === id || (k as any).id === id) {
+    if (kickstandId(k) === id) {
       found = true; break;
     }
   }
@@ -731,19 +826,18 @@ async function supportUpdate(args: ReturnType<typeof parseArgs>): Promise<void> 
 type VoxlGroup = { id: string; name: string; modelIds: string[] };
 
 function getGroups(doc: VoxlDocumentV1): VoxlGroup[] {
-  return ((doc.extensions as any)?.groups as VoxlGroup[]) ?? [];
+  return (doc.extensions?.groups as VoxlGroup[] | undefined) ?? [];
 }
 
 function setGroups(doc: VoxlDocumentV1, groups: VoxlGroup[]): void {
-  if (!doc.extensions) doc.extensions = {};
-  (doc.extensions as any).groups = groups;
+  doc.extensions = { ...doc.extensions, groups };
 }
 
 async function sceneGroup(args: ReturnType<typeof parseArgs>): Promise<void> {
   const voxlPath = args.positional[0];
   if (!voxlPath) throw new Error('Usage: scene group <scene.voxl> --ids id1,id2 [--name "Group"]');
 
-  const doc = loadVoxl(voxlPath);
+  const doc = await loadVoxl(voxlPath);
   const idsStr = requireFlag(args.flags, 'ids');
   const modelIds = idsStr.split(',').map((s) => s.trim());
   const name = optionalFlag(args.flags, 'name') ?? 'Group';
@@ -765,7 +859,7 @@ async function sceneUngroup(args: ReturnType<typeof parseArgs>): Promise<void> {
   const voxlPath = args.positional[0];
   if (!voxlPath) throw new Error('Usage: scene ungroup <scene.voxl> --group-id <id>');
 
-  const doc = loadVoxl(voxlPath);
+  const doc = await loadVoxl(voxlPath);
   const groupId = requireFlag(args.flags, 'group-id');
   const groups = getGroups(doc).filter((g) => g.id !== groupId);
   setGroups(doc, groups);
@@ -778,11 +872,11 @@ async function sceneUngroup(args: ReturnType<typeof parseArgs>): Promise<void> {
   }
 }
 
-function sceneListGroups(args: ReturnType<typeof parseArgs>): void {
+async function sceneListGroups(args: ReturnType<typeof parseArgs>): Promise<void> {
   const voxlPath = args.positional[0];
   if (!voxlPath) throw new Error('Usage: scene list-groups <scene.voxl>');
 
-  const doc = loadVoxl(voxlPath);
+  const doc = await loadVoxl(voxlPath);
   const groups = getGroups(doc);
 
   if (jsonOutput(args.flags)) {
@@ -803,7 +897,7 @@ async function sceneCenterXY(args: ReturnType<typeof parseArgs>): Promise<void> 
   const voxlPath = args.positional[0];
   if (!voxlPath) throw new Error('Usage: scene center-xy <scene.voxl> --id <model-id>');
 
-  const doc = loadVoxl(voxlPath);
+  const doc = await loadVoxl(voxlPath);
   const id = requireFlag(args.flags, 'id');
   const model = doc.models.find((m) => m.id === id);
   if (!model) throw new Error(`Model '${id}' not found`);
@@ -834,23 +928,24 @@ async function supportStraightenSegment(args: ReturnType<typeof parseArgs>): Pro
   const voxlPath = args.positional[0];
   if (!voxlPath) throw new Error('Usage: support straighten-segment <scene.voxl> --id <segment-id>');
 
-  const doc = loadVoxl(voxlPath);
+  const doc = await loadVoxl(voxlPath);
   const segId = requireFlag(args.flags, 'id');
   const s = doc.supports;
   let found = false;
 
-  const straighten = (segments: any[]) => {
-    for (let i = 0; i < segments.length; i++) {
-      if (segments[i].id === segId) {
+  const straighten = (segments: Segment[]) => {
+    for (const segment of segments) {
+      if (segment.id === segId) {
         // Remove bezier fields, set to straight
-        delete segments[i].type;
-        delete segments[i].controlPoint1;
-        delete segments[i].controlPoint2;
-        delete segments[i].startTangent;
-        delete segments[i].endTangent;
-        delete segments[i].tension;
-        delete segments[i].bias;
-        delete segments[i].resolution;
+        const seg: Partial<BezierSegment> = segment as BezierSegment;
+        delete seg.type;
+        delete seg.controlPoint1;
+        delete seg.controlPoint2;
+        delete seg.startTangent;
+        delete seg.endTangent;
+        delete seg.tension;
+        delete seg.bias;
+        delete seg.resolution;
         found = true;
         return;
       }
@@ -859,8 +954,8 @@ async function supportStraightenSegment(args: ReturnType<typeof parseArgs>): Pro
 
   for (const trunk of s.trunks) straighten(trunk.segments);
   if (!found) for (const branch of s.branches) straighten(branch.segments);
-  if (!found) for (const twig of s.twigs ?? []) straighten((twig as any).segments ?? []);
-  if (!found) for (const stick of s.sticks ?? []) straighten((stick as any).segments ?? []);
+  if (!found) for (const twig of s.twigs ?? []) straighten(twig.segments ?? []);
+  if (!found) for (const stick of s.sticks ?? []) straighten(stick.segments ?? []);
 
   if (!found) throw new Error(`Segment '${segId}' not found`);
 
@@ -880,7 +975,7 @@ async function supportAddTwig(args: ReturnType<typeof parseArgs>): Promise<void>
   const voxlPath = args.positional[0];
   if (!voxlPath) throw new Error('Usage: support add-twig <scene.voxl> --model-id <id> --contact-a x,y,z --contact-b x,y,z');
 
-  const doc = loadVoxl(voxlPath);
+  const doc = await loadVoxl(voxlPath);
   const modelId = requireFlag(args.flags, 'model-id');
   const contactA = parseVec3(requireFlag(args.flags, 'contact-a'));
   const contactB = parseVec3(requireFlag(args.flags, 'contact-b'));
@@ -922,7 +1017,7 @@ async function supportAddStick(args: ReturnType<typeof parseArgs>): Promise<void
   const voxlPath = args.positional[0];
   if (!voxlPath) throw new Error('Usage: support add-stick <scene.voxl> --model-id <id> --contact-a x,y,z --contact-b x,y,z');
 
-  const doc = loadVoxl(voxlPath);
+  const doc = await loadVoxl(voxlPath);
   const modelId = requireFlag(args.flags, 'model-id');
   const contactA = parseVec3(requireFlag(args.flags, 'contact-a'));
   const contactB = parseVec3(requireFlag(args.flags, 'contact-b'));
@@ -963,7 +1058,7 @@ async function supportAddKickstand(args: ReturnType<typeof parseArgs>): Promise<
   const voxlPath = args.positional[0];
   if (!voxlPath) throw new Error('Usage: support add-kickstand <scene.voxl> --model-id <id> --base x,y,z --host-knot-id <id> --host-segment-id <id>');
 
-  const doc = loadVoxl(voxlPath);
+  const doc = await loadVoxl(voxlPath);
   const modelId = requireFlag(args.flags, 'model-id');
   const basePos = parseVec3(requireFlag(args.flags, 'base'));
   const hostKnotId = requireFlag(args.flags, 'host-knot-id');
@@ -1019,7 +1114,7 @@ async function scenePlace(args: ReturnType<typeof parseArgs>): Promise<void> {
   const voxlPath = args.positional[0];
   if (!voxlPath) throw new Error('Usage: scene place-on-platform <scene.voxl> --id <model-id> --mesh-dir <dir>');
 
-  const doc = loadVoxl(voxlPath);
+  const doc = await loadVoxl(voxlPath);
   const id = requireFlag(args.flags, 'id');
   const meshDir = optionalFlag(args.flags, 'mesh-dir') ?? dirname(resolve(voxlPath));
   const model = doc.models.find((m) => m.id === id);
@@ -1054,12 +1149,12 @@ async function scenePlace(args: ReturnType<typeof parseArgs>): Promise<void> {
 // Scene export-stl — merge models + shell out to Rust mesh export-stl
 // ---------------------------------------------------------------------------
 
-function sceneExportStl(args: ReturnType<typeof parseArgs>): void {
+async function sceneExportStl(args: ReturnType<typeof parseArgs>): Promise<void> {
   const voxlPath = args.positional[0];
-  if (!voxlPath) throw new Error('Usage: scene export-stl <scene.voxl> --o <output.stl> --mesh-dir <dir>');
+  if (!voxlPath) throw new Error('Usage: scene export-stl <scene.voxl> -o <output.stl> --mesh-dir <dir>');
 
-  const doc = loadVoxl(voxlPath);
-  const output = requireFlag(args.flags, 'o');
+  const doc = await loadVoxl(voxlPath);
+  const output = requireFlag(args.flags, 'output');
   const meshDir = optionalFlag(args.flags, 'mesh-dir') ?? dirname(resolve(voxlPath));
   const visibleModels = doc.models.filter((m) => m.visible);
   if (visibleModels.length === 0) throw new Error('No visible models');
@@ -1086,15 +1181,13 @@ function sceneExportStl(args: ReturnType<typeof parseArgs>): void {
   let off = 0;
   for (const p of allPositions) { merged.set(p, off); off += p.length; }
 
-  const tmpDir = `/tmp/df-export-stl-${Date.now()}`;
-  execSync(`mkdir -p ${tmpDir}`);
+  const tmpDir = makeTempDir('df-export-stl-');
   const posPath = resolve(tmpDir, 'positions.bin');
   writePositionsBin(posPath, merged);
 
   // Shell out to Rust CLI
-  const rustCli = resolve(dirname(new URL(import.meta.url).pathname), '../rust/dragonfruit-cli/target/release/dragonfruit-cli');
-  execSync(`${rustCli} mesh export-stl -i ${tmpDir} -o ${resolve(output)}`, { stdio: 'inherit' });
-  execSync(`rm -rf ${tmpDir}`);
+  execFileSync(rustCliPath(), ['mesh', 'export-stl', '-i', tmpDir, '-o', resolve(output)], { stdio: 'inherit' });
+  rmSync(tmpDir, { recursive: true, force: true });
 
   if (jsonOutput(args.flags)) {
     console.log(JSON.stringify({
@@ -1114,7 +1207,6 @@ import { quaternionFromGlobalEuler } from '../src/utils/rotation';
 import {
   computeHighPrecisionArrangeUpdates,
   type ArrangeModel,
-  type ArrangeTransform,
   type HullCacheEntry,
   type HighPrecisionArrangeInput,
 } from '../src/features/scene/arrange/highPrecisionArrange';
@@ -1135,7 +1227,7 @@ async function sceneArrange(args: ReturnType<typeof parseArgs>): Promise<void> {
   const voxlPath = args.positional[0];
   if (!voxlPath) throw new Error('Usage: scene arrange <scene.voxl> [--spacing 2] [--build-width-mm 218] [--build-depth-mm 122] [--mesh-dir <dir>]');
 
-  const doc = loadVoxl(voxlPath);
+  const doc = await loadVoxl(voxlPath);
   const meshDir = optionalFlag(args.flags, 'mesh-dir') ?? dirname(resolve(voxlPath));
   const spacing = parseFloat(optionalFlag(args.flags, 'spacing') ?? '2.0');
   const plateW = parseFloat(optionalFlag(args.flags, 'build-width-mm') ?? '218.0');
@@ -1196,7 +1288,8 @@ async function sceneArrange(args: ReturnType<typeof parseArgs>): Promise<void> {
     sceneModels: arrangeModels,
     widthMm: plateW,
     depthMm: plateD,
-    originMode: 'center',
+    // Positions are written in the frame the scene's are measured in.
+    originMode: readPlateOriginMode(doc.extensions?.[VOXL_PLATE_ORIGIN_EXTENSION]) ?? 'center',
     arrangeSpacingMm: spacing,
     arrangeAllowRotateOnZ: false,
     arrangeAnchorMode: anchorMode,
@@ -1361,17 +1454,18 @@ function releaseHeap(): void {
   if (typeof g === 'function') g();
 }
 
-// `scene slice` builds its job with the app's own code, which reads the plugin
-// registry. Load it only for this command, so the others keep working on a
-// checkout where the registry has not been generated.
-function loadSceneSliceJob(): typeof import('./cli/sceneSliceJob') {
+// `scene slice` builds its job and its mesh with the app's own code, which reads
+// the generated plugin and support registries. Load it only for this command, so
+// the others keep working on a checkout where they have not been generated.
+function requireSceneSliceModule<T>(path: string): T {
   try {
-    return createRequire(import.meta.url)('./cli/sceneSliceJob');
+    return createRequire(import.meta.url)(path);
   } catch (err) {
     if (/generated/i.test(String((err as Error).message))) {
       throw new Error(
-        'scene slice needs the generated plugin registry. Run '
-        + '`npm run generate:plugin-registry && npm run generate:builtin-simple-plugins` first.\n'
+        'scene slice needs the generated registries. Run '
+        + '`npm run generate:plugin-registry && npm run generate:builtin-simple-plugins'
+        + ' && npm run generate:support-registrations && npm run generate:support-renderers` first.\n'
         + `(${(err as Error).message})`,
       );
     }
@@ -1379,18 +1473,59 @@ function loadSceneSliceJob(): typeof import('./cli/sceneSliceJob') {
   }
 }
 
+function loadSceneSliceJob(): typeof import('./cli/sceneSliceJob') {
+  return requireSceneSliceModule('./cli/sceneSliceJob');
+}
+
 // Assembling the slice mesh pulls in THREE and the slicing stores, so load it
 // only for `scene slice` (keeps the header's "no THREE" promise for every other
 // command).
 function loadSceneSliceMesh(): typeof import('./cli/sceneSliceMesh') {
-  return createRequire(import.meta.url)('./cli/sceneSliceMesh');
+  return requireSceneSliceModule('./cli/sceneSliceMesh');
+}
+
+/**
+ * The plate `scene slice` covers: `--plate` (an id, or a number from 1), else the
+ * plate the scene was being worked on, else the first. Plates are laid out the way
+ * the app lays them out, from the printer's footprint and the scene's ordering
+ * and origin; a scene that does not record its origin was laid out from the
+ * plate's centre, the app's default.
+ */
+function resolveSlicePlate(
+  doc: VoxlDocumentV1,
+  footprint: { widthMm: number; depthMm: number },
+  plateFlag: string | undefined,
+): { scope: PlateSliceScope; number: number; plateCount: number; plateNumberOf: (model: VoxlModelEntry) => number } {
+  const plates = doc.scene.plates?.length ? doc.scene.plates : [{ id: 'plate-1' }];
+  const frames = computePlateFrames({
+    plates,
+    footprint: {
+      ...footprint,
+      originMode: readPlateOriginMode(doc.extensions?.[VOXL_PLATE_ORIGIN_EXTENSION]) ?? 'center',
+    },
+    ordering: readPlateOrdering(doc.extensions?.[VOXL_PLATE_ORDERING_EXTENSION]) ?? DYNAMIC_PLATE_ORDERING,
+  });
+  const frame = plateFlag !== undefined
+    ? frames.find((f) => f.id === plateFlag) ?? (/^\d+$/.test(plateFlag) ? frames[Number(plateFlag) - 1] : undefined)
+    : frames.find((f) => f.id === doc.scene.activePlateId) ?? frames[0];
+  if (!frame) {
+    throw new Error(`--plate ${plateFlag}: the scene has ${frames.length} plate(s); pass an id or a number from 1 to ${frames.length}`);
+  }
+  const indexOf = new Map(frames.map((f) => [f.id, f.index]));
+  return {
+    scope: plateSliceScope({ frame, models: doc.models.filter((m) => m.visible), frames }),
+    number: frame.index + 1,
+    plateCount: frames.length,
+    plateNumberOf: (model) => (indexOf.get(resolveModelPlateId({ model, frames })) ?? 0) + 1,
+  };
 }
 
 async function sceneSlice(args: ReturnType<typeof parseArgs>): Promise<void> {
   const voxlPath = args.positional[0];
   if (!voxlPath) {
     throw new Error(
-      'Usage: scene slice <scene.voxl> --o <output> [--mesh-dir <dir>]\n'
+      'Usage: scene slice <scene.voxl> -o <output> [--mesh-dir <dir>]\n'
+      + '  [--plate <id|n>]                                 the plate to slice, by id or number from 1 (default: the active plate)\n'
       + '  [--printer <profile.json>] [--printer-id <id>]  preset, profile or app-exported bundle; builds the job the app would\n'
       + '  [--material <profile.json>]                      default: the bundle\'s first material, else the app\'s default\n'
       + '  [--aa-preset sharp|balanced|smooth|raw]          the panel\'s auto AA preset (default: balanced)\n'
@@ -1403,7 +1538,7 @@ async function sceneSlice(args: ReturnType<typeof parseArgs>): Promise<void> {
     );
   }
 
-  const output = requireFlag(args.flags, 'o');
+  const output = requireFlag(args.flags, 'output');
   const meshDir = optionalFlag(args.flags, 'mesh-dir') ?? dirname(resolve(voxlPath));
   const raftMode = optionalFlag(args.flags, 'raft') as 'off' | 'solid' | 'line' | undefined;
   if (raftMode !== undefined && raftMode !== 'off' && raftMode !== 'solid' && raftMode !== 'line') {
@@ -1428,12 +1563,24 @@ async function sceneSlice(args: ReturnType<typeof parseArgs>): Promise<void> {
     ditherBitDepth: optionalFlag(args.flags, 'dither-bit-depth'),
     ditherDeviceGamma: optionalFlag(args.flags, 'dither-device-gamma'),
   });
-  const doc = loadVoxl(voxlPath);
-  const visibleModels = doc.models.filter((m) => m.visible);
+  const doc = await loadVoxl(voxlPath);
+  const plate = resolveSlicePlate(doc, {
+    widthMm: job.printer?.buildVolumeMm.width ?? parseFloat(job.buildWidth),
+    depthMm: job.printer?.buildVolumeMm.depth ?? parseFloat(job.buildDepth),
+  }, optionalFlag(args.flags, 'plate'));
+  const onPlate = new Set(plate.scope.modelIds);
+  const visibleModels = doc.models.filter((m) => m.visible && onPlate.has(m.id));
+  const leftOut = doc.models.filter((m) => m.visible && !onPlate.has(m.id));
 
-  if (visibleModels.length === 0) throw new Error('No visible models in scene');
+  if (visibleModels.length === 0) {
+    throw new Error(`No visible models on plate ${plate.number} of ${plate.plateCount}`);
+  }
 
-  console.error(`scene slice: ${visibleModels.length} visible models`);
+  console.error(`scene slice: plate ${plate.number} of ${plate.plateCount}, ${visibleModels.length} visible models`);
+  for (const model of leftOut) {
+    console.error(`  not sliced: '${model.name}' stands on plate ${plate.plateNumberOf(model)}`);
+  }
+  const { dxMm, dyMm } = plate.scope.offsetMm;
 
   // Phase 1: Load each model's STL and bake its scene transform into world
   // space. The vertices go to the orchestrator as-is (identity transform), so
@@ -1460,12 +1607,16 @@ async function sceneSlice(args: ReturnType<typeof parseArgs>): Promise<void> {
     const meshBytes = LOADED_MESH_BYTES.get(model.id);
     const origBytes = LOADED_ORIG_BYTES.get(model.id);
     const embedded = modifiersBaked ? (meshBytes ?? origBytes) : (origBytes ?? meshBytes);
+    // Which payload these triangles came from. Only the MESH chunk is written with
+    // the `classification` boundary beside it — the ORIG chunk is the pristine
+    // original's bytes, addressed by neither.
+    let source: 'orig' | 'mesh' | 'file' = 'file';
     if (embedded) {
       // `embedded-chunk`/`embedded-file`: the codec already decoded the geometry
       // to STL bytes — no filesystem lookup needed.
       positions = parseBinaryStl(Buffer.from(embedded.buffer, embedded.byteOffset, embedded.byteLength));
-      const src = embedded === origBytes ? 'orig' : 'mesh';
-      console.error(`  loading ${model.name}: <embedded ${src}${modifiersBaked ? ', baked-modifiers' : ''}>`);
+      source = embedded === origBytes ? 'orig' : 'mesh';
+      console.error(`  loading ${model.name}: <embedded ${source}${modifiersBaked ? ', baked-modifiers' : ''}>`);
     } else if (model.mesh.mode === 'external-file' || model.mesh.fileName) {
       const meshFileName = model.mesh.fileName ?? model.name + '.stl';
       // Try mesh-dir, then absolute path, then cwd
@@ -1496,6 +1647,46 @@ async function sceneSlice(args: ReturnType<typeof parseArgs>): Promise<void> {
       console.error(`    transform: pos=(${t.position.x.toFixed(1)},${t.position.y.toFixed(1)},${t.position.z.toFixed(1)}) rot=(${t.rotation.x.toFixed(3)},${t.rotation.y.toFixed(3)},${t.rotation.z.toFixed(3)}) scale=(${t.scale.x},${t.scale.y},${t.scale.z})`);
     }
 
+    // The file's own model/support split. The GUI slices a loaded model by
+    // `model_triangle_count` (see `effectiveModelTriangleCount`), so a headless slice
+    // has to place the same boundary: the first N triangles are model, the rest are
+    // support. Emitted as two inputs — a support-classified model contributes zero
+    // model triangles, and the orchestrator appends support-range triangles after
+    // every model's, which is the layout the engine expects. The rule that decides
+    // whether the boundary still addresses these bytes is shared with the app's own
+    // reader; see `reportAddressesTriangleSoup`.
+    const classification = source === 'mesh' ? model.classification : undefined;
+    const triangles = positions.length / 9;
+    const boundary = classification
+      && !(model.isSupportGeometry ?? false)
+      && reportAddressesTriangleSoup(classification, triangles)
+      && classification.model_triangle_count != null
+      && classification.model_triangle_count > 0
+      && classification.model_triangle_count < triangles
+      ? classification.model_triangle_count
+      : null;
+    if (boundary != null) {
+      const cut = boundary * 9;
+      console.error(`    classification: ${boundary} model + ${triangles - boundary} support triangles`);
+      modelInputs.push({
+        id: model.id,
+        name: model.name,
+        color: model.color,
+        polygonCount: boundary,
+        isSupportGeometry: false,
+        positions: positions.subarray(0, cut),
+      });
+      modelInputs.push({
+        id: `${model.id}#support`,
+        name: `${model.name} (support)`,
+        color: model.color,
+        polygonCount: triangles - boundary,
+        isSupportGeometry: true,
+        positions: positions.subarray(cut),
+      });
+      continue;
+    }
+
     modelInputs.push({
       id: model.id,
       name: model.name,
@@ -1523,6 +1714,8 @@ async function sceneSlice(args: ReturnType<typeof parseArgs>): Promise<void> {
       materialProfile: job.material,
       raftMode,
       raftSettings,
+      plateOffsetMm: plate.scope.offsetMm,
+      supportTipShrinkPercent: sliceJob.resolveSceneTipShrinkPercent(job),
     });
     meshPositions = mesh.trianglesXYZ;
     modelTriangleCount = mesh.modelTriangleCount;
@@ -1535,11 +1728,13 @@ async function sceneSlice(args: ReturnType<typeof parseArgs>): Promise<void> {
     meshPositions = new Float32Array(totalFloats);
     let writeOffset = 0;
     for (const m of modelInputs) {
+      for (let i = 0; i < m.positions.length; i += 3) {
+        m.positions[i] -= dxMm;
+        m.positions[i + 1] -= dyMm;
+        if (m.positions[i + 2] > maxZMm) maxZMm = m.positions[i + 2];
+      }
       meshPositions.set(m.positions, writeOffset);
       writeOffset += m.positions.length;
-      for (let i = 2; i < m.positions.length; i += 3) {
-        if (m.positions[i] > maxZMm) maxZMm = m.positions[i];
-      }
     }
     modelTriangleCount = totalFloats / 9;
     console.error(`scene slice: ${modelTriangleCount} model triangles (no printer: supports not sliced)`);
@@ -1549,8 +1744,7 @@ async function sceneSlice(args: ReturnType<typeof parseArgs>): Promise<void> {
   releaseHeap();
 
   // Phase 3: Write positions.bin
-  const tmpDir = `/tmp/df-scene-slice-${Date.now()}`;
-  execSync(`mkdir -p ${tmpDir}`);
+  const tmpDir = makeTempDir('df-scene-slice-');
   const mergedPath = resolve(tmpDir, 'positions.bin');
   const totalTriangles = meshPositions.length / 9;
   writePositionsBin(mergedPath, meshPositions);
@@ -1564,7 +1758,6 @@ async function sceneSlice(args: ReturnType<typeof parseArgs>): Promise<void> {
   releaseHeap();
 
   // Phase 4: Shell out to Rust slicer
-  const rustCli = resolve(dirname(new URL(import.meta.url).pathname), '../rust/dragonfruit-cli/target/release/dragonfruit-cli');
   const run = sliceJob.buildSceneSliceRun(job, {
     maxZMm,
     modelTriangleCount,
@@ -1597,12 +1790,12 @@ async function sceneSlice(args: ReturnType<typeof parseArgs>): Promise<void> {
   }
 
   const shown = run.args.map((arg, i) => (run.args[i - 1] === '--metadata-json' ? `<${arg.length} bytes>` : arg));
-  console.error(`  slicing: ${rustCli} ${shown.join(' ')}`);
+  console.error(`  slicing: ${rustCliPath()} ${shown.join(' ')}`);
   // No shell: the metadata is JSON, and the paths may contain spaces.
-  const result = execFileSync(rustCli, run.args, { encoding: 'utf-8', maxBuffer: 10 * 1024 * 1024 });
+  const result = execFileSync(rustCliPath(), run.args, { encoding: 'utf-8', maxBuffer: 10 * 1024 * 1024 });
 
   // Cleanup temp
-  execSync(`rm -rf ${tmpDir}`);
+  rmSync(tmpDir, { recursive: true, force: true });
 
   if (jsonOutput(args.flags)) {
     // Parse and augment the Rust output with scene info
@@ -1758,8 +1951,8 @@ async function main(): Promise<void> {
       throw new Error(`Unknown command: ${args.command}\n\n${USAGE}`);
     }
     await pending;
-  } catch (err: any) {
-    console.error(`Error: ${err.message}`);
+  } catch (err) {
+    console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
     process.exit(1);
   }
 }
