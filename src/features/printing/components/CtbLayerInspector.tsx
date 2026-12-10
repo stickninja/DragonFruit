@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { msg, type MessageDescriptor } from '@lingui/core/macro';
+import type { MessageDescriptor } from '@lingui/core';
+import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react';
 import { Trans } from '@lingui/react/macro';
 import type { SliceExportArtifact } from '@/features/slicing/sliceExportOrchestrator';
@@ -61,7 +62,7 @@ export function CtbLayerInspector({ artifact, layerNumber, bodyMaxHeight = '22re
       {expanded && <section className="px-3 pb-3 space-y-2 text-xs overflow-y-auto custom-scrollbar" style={{ maxHeight: bodyMaxHeight, color: 'var(--text-strong)' }} aria-label={_(msg`Encoded CTB layer settings`)}>
       <p>
         {formatFileLayerHeader(_, layerNumber)}
-        {planned ? (planned.isDummy ? <Trans> · Startup dummy (no model layer)</Trans> : formatModelLayerSuffix(_, planned.modelLayerNumber)) : null}
+        {planned ? (planned.isDummy || planned.modelLayerNumber == null ? <Trans> · Startup dummy (no model layer)</Trans> : formatModelLayerSuffix(_, planned.modelLayerNumber)) : null}
       </p>
       {!path && <p><Trans>Generated file path unavailable.</Trans></p>}
       {path && current?.error && <p role="alert">{formatInspectError(_, current.error)}</p>}

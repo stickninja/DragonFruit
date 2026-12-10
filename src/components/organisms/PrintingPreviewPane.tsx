@@ -149,7 +149,7 @@ export function PrintingPreviewPane({
         </div>
         <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
           {formatLayerProgress(_, `${Math.max(1, Math.min(Math.max(1, printingPreviewTotalLayers), printingSelectedLayer))}/${Math.max(1, printingPreviewTotalLayers)}`)}
-          {ctbLayerPlan && (ctbLayer.isDummy
+          {ctbLayerPlan && (ctbLayer.isDummy || ctbLayer.modelLayerNumber == null
             ? <Trans> · Startup dummy</Trans>
             : formatCtbModelLayerSuffix(_, ctbLayer.modelLayerNumber, ctbLayerPlan.modelLayerCount))}
         </div>
