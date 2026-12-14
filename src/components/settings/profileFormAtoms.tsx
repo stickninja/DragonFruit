@@ -895,55 +895,57 @@ export function MaterialProfileIdentitySection({
     const shareableCompatibleIds = compatibleIds.filter(isShareable);
     const hasCompatiblePeer = orderedPrinterProfiles.some((printer) => printer.id !== ownerPrinterId && isShareable(printer.id));
     const canShare = Boolean(ownerPrinterId) && orderedPrinterProfiles.length > 0;
-    const previewColor = draft.colorHex || draft.color;
+    const activeSwatchColor = (draft.color || draft.colorHex || '').trim().toLowerCase() || undefined;
+    const handleColorSwatchChange = (next: string) => {
+        const trimmed = next.trim();
+        const lower = trimmed ? trimmed.toLowerCase() : undefined;
+        const upper = trimmed ? trimmed.toUpperCase() : undefined;
+        onChange((prev) => {
+            const prevHex = (prev.color || prev.colorHex || '').trim().toLowerCase();
+            const prevPreset = MATERIAL_COLOR_PRESETS.find((entry) => entry.value === prevHex);
+            const nextPreset = lower ? MATERIAL_COLOR_PRESETS.find((entry) => entry.value === lower) : undefined;
+            const currentName = (prev.colorName ?? '').trim();
+            const syncName = !currentName || (prevPreset != null && currentName.toLowerCase() === prevPreset.label.toLowerCase());
+            return {
+                ...prev,
+                color: lower,
+                colorHex: upper,
+                ...(syncName ? { colorName: nextPreset?.label } : {}),
+            };
+        });
+    };
     return (
-        <div className="rounded-xl border p-4 space-y-4" style={{ borderColor: 'var(--border-subtle)', background: 'var(--surface-2)' }}>
-            <div className="flex gap-4 items-center">
-                <div aria-hidden="true" className="w-16 h-16 shrink-0 rounded-lg border flex items-center justify-center text-2xl"
-                    style={{ background: previewColor || 'var(--surface-1)', borderColor: 'var(--border-subtle)', color: previewColor ? '#fff' : 'var(--text-muted)' }}>●</div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1 min-w-0">
-                <LabeledInput
-                    label={_(msg`Name`)}
-                    value={draft.name}
-                    onChange={(value) => onChange((prev) => ({ ...prev, name: value }))}
-                />
+        <div className="rounded-xl border p-3 space-y-2.5" style={{ borderColor: 'var(--border-subtle)', background: 'var(--surface-2)' }}>
+            <div className="ui-meta font-semibold uppercase tracking-wide"><Trans>Material Profile</Trans></div>
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
                 <LabeledInput
                     label={_(msg`Manufacturer`)}
                     value={draft.brand}
                     onChange={(value) => onChange((prev) => ({ ...prev, brand: value }))}
                 />
-                </div>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <LabeledInput
-                    label={_(msg`Color`)}
+                    label={_(msg`Name`)}
+                    value={draft.name}
+                    onChange={(value) => onChange((prev) => ({ ...prev, name: value }))}
+                />
+            </div>
+            <div className="grid grid-cols-1 items-end gap-2 md:grid-cols-2">
+                <LabeledMaterialColorSelect
+                    value={activeSwatchColor}
+                    onChange={handleColorSwatchChange}
+                />
+                <LabeledInput
+                    label={_(msg`Color name`)}
                     value={draft.colorName ?? ''}
                     onChange={(value) => onChange((prev) => ({ ...prev, colorName: value }))}
                 />
-                <div className="space-y-1">
-                    <div className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}><Trans>Color swatch</Trans></div>
-                    <div className="flex h-[36px] items-center gap-2">
-                        {draft.colorHex ? (
-                            <>
-                                <ColorSwatchInput
-                                    value={draft.colorHex}
-                                    onChange={(value) => onChange((prev) => ({ ...prev, colorHex: value }))}
-                                    ariaLabel={_(msg`Material color swatch`)}
-                                    className="h-8 w-10"
-                                />
-                                <span className="text-xs" style={{ color: 'var(--text-muted)' }}>{draft.colorHex}</span>
-                                <button type="button" onClick={() => onChange((prev) => ({ ...prev, colorHex: undefined }))} className="text-xs underline" style={{ color: 'var(--text-muted)' }}><Trans>Clear</Trans></button>
-                            </>
-                        ) : (
-                            <button type="button" onClick={() => onChange((prev) => ({ ...prev, colorHex: '#808080' }))} className="text-xs underline" style={{ color: 'var(--text-muted)' }}><Trans>Set swatch</Trans></button>
-                        )}
-                    </div>
-                </div>
             </div>
-            <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-2">
-                <LabeledMaterialColorSelect
-                    value={draft.color}
-                    onChange={(color) => onChange((prev) => ({ ...prev, color: color || undefined }))}
+            <div className="grid grid-cols-1 items-end gap-2 md:grid-cols-2">
+                <LabeledResinFamilySelect
+                    label={_(msg`Resin Family`)}
+                    value={draft.resinFamily}
+                    options={RESIN_FAMILY_OPTIONS}
+                    onChange={(value) => onChange((prev) => ({ ...prev, resinFamily: value }))}
                 />
                 {canShare && (
                     <Tooltip
@@ -970,17 +972,9 @@ export function MaterialProfileIdentitySection({
                     </Tooltip>
                 )}
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <LabeledResinFamilySelect
-                    label={_(msg`Resin Family`)}
-                    value={draft.resinFamily}
-                    options={RESIN_FAMILY_OPTIONS}
-                    onChange={(value) => onChange((prev) => ({ ...prev, resinFamily: value }))}
-                />
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 border-t pt-3" style={{ borderColor: 'var(--border-subtle)' }}>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 border-t pt-2.5" style={{ borderColor: 'var(--border-subtle)' }}>
                 <div className="space-y-1">
-                    <label className="text-xs font-medium" style={{ color: 'var(--text-muted)' }} htmlFor={quantityInputId}><Trans>Bottle quantity</Trans></label>
+                    <label className="ui-label font-medium inline-flex items-center gap-1.5" htmlFor={quantityInputId}><Trans>Bottle quantity</Trans></label>
                     <div className="flex gap-1">
                         <input id={quantityInputId} type="number" min="0" step="any" className="ui-input w-full h-[36px] px-2.5 text-sm"
                             value={quantityInput}
@@ -1000,7 +994,7 @@ export function MaterialProfileIdentitySection({
                     </div>
                 </div>
                 <div className="space-y-1">
-                    <label className="text-xs font-medium" style={{ color: 'var(--text-muted)' }} htmlFor={densityInputId}><Trans>Uncured density (g/mL, optional)</Trans></label>
+                    <label className="ui-label font-medium inline-flex items-center gap-1.5" htmlFor={densityInputId}><Trans>Uncured density (g/mL, optional)</Trans></label>
                     <input id={densityInputId} type="number" min="0" step="any" className="ui-input w-full h-[36px] px-2.5 text-sm"
                         value={densityInput}
                         onChange={(event) => {
@@ -2623,7 +2617,6 @@ type PluginLocalMaterialSettingsSectionsProps = {
     onActiveTabChange?: (tabId: string) => void;
     showTabBar?: boolean;
     ctbTimingEnabled?: boolean;
-    ctbPwmInTimingTab?: boolean;
 };
 
 export function PluginLocalMaterialSettingsSections(props: PluginLocalMaterialSettingsSectionsProps) {
@@ -2644,7 +2637,6 @@ function PluginLocalMaterialSettingsSectionsBody({
     onActiveTabChange,
     showTabBar = true,
     ctbTimingEnabled = false,
-    ctbPwmInTimingTab = false,
 }: PluginLocalMaterialSettingsSectionsProps & {
     adapter: NonNullable<PluginLocalMaterialSettingsSectionsProps['adapter']>;
 }) {
@@ -2680,9 +2672,8 @@ function PluginLocalMaterialSettingsSectionsBody({
                 'bottomWaitTimeBeforeCureSec', 'bottomWaitTimeAfterCureSec', 'bottomWaitTimeAfterLiftSec',
                 'waitTimeBottomLayerCount',
             ].includes(field.key))
-            .filter((field) => !ctbPwmInTimingTab || !['projectorPwmPercent', 'bottomProjectorPwmPercent'].includes(field.key))
             .sort((a, b) => (a.placement?.order ?? 0) - (b.placement?.order ?? 0));
-    }, [activeTabId, adapter.fields, tabs, ctbTimingEnabled, ctbPwmInTimingTab]);
+    }, [activeTabId, adapter.fields, tabs, ctbTimingEnabled]);
 
     const sectionById = React.useMemo(() => {
         const map = new Map<string, { id: string; title: string; order?: number }>();
@@ -2775,7 +2766,7 @@ function PluginLocalMaterialSettingsSectionsBody({
             )}
 
             {ctbTimingEnabled && activeTabId === 'simple' && <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                Per-layer timing is controlled in the Timing tab while it is enabled.
+                <Trans>Per-layer timing is controlled in the CTB Timing tab while it is enabled.</Trans>
             </p>}
 
             {sectionGroups.length === 0 ? (
@@ -3112,7 +3103,6 @@ export function ReplacementMaterialEditorShell({
         if (tabId === 'ctb-timing' || tabId === 'ctb-overrides') {
             return <CtbTimingEditor draft={draft} onDraftChange={onDraftChange}
                 outputValues={localSettingsByOutput} adapter={adapter}
-                onOutputValuesChange={onLocalSettingsByOutputChange}
                 settingsMode={settingsMode ?? 'simple'} formatVersion={formatVersion ?? 'v5'}
                 view={tabId === 'ctb-timing' ? 'defaults' : 'overrides'} />;
         }
@@ -3161,7 +3151,6 @@ export function ReplacementMaterialEditorShell({
                 activeTabId={tabId}
                 showTabBar={false}
                 ctbTimingEnabled={outputFormat.trim().toLowerCase() === '.ctb' && draft.ctbTimingV1?.enabled === true}
-                ctbPwmInTimingTab={outputFormat.trim().toLowerCase() === '.ctb' && Boolean(adapter?.fields.some((field) => field.key === 'projectorPwmPercent' || field.key === 'bottomProjectorPwmPercent'))}
             />
         );
     }, [adapter, draft, formatVersion, isMultiTankPrinter, localSettingsByOutput, metaExtra, onDraftChange, onLocalSettingsByOutputChange, outputFormat, ownerPrinterId, printerDitherBitDepth, printerPanelBitDepth, printerProfiles, settingsMode, shareablePrinterIds]);

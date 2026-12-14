@@ -13,7 +13,7 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
-#: src/features/printing/components/CtbLayerInspector.tsx:19
+#: src/features/printing/components/CtbLayerInspector.tsx:20
 msgid " · Model layer {modelLayerNumber}"
 msgstr ""
 
@@ -25,7 +25,7 @@ msgstr ""
 msgid " · Startup dummy"
 msgstr ""
 
-#: src/features/printing/components/CtbLayerInspector.tsx:64
+#: src/features/printing/components/CtbLayerInspector.tsx:65
 msgid " · Startup dummy (no model layer)"
 msgstr ""
 
@@ -59,7 +59,7 @@ msgid "{0, plural, one {# printer preset} other {# printer presets}}"
 msgstr ""
 
 #. placeholder {0}: selectedLibraryPresetIds.size
-#: src/components/settings/ProfileSettingsModal.tsx:5581
+#: src/components/settings/ProfileSettingsModal.tsx:5589
 msgid "{0, plural, one {Add # printer} other {Add # printers}}"
 msgstr ""
 
@@ -830,8 +830,8 @@ msgstr ""
 #: src/components/printers/PrinterVariantPickerModal.tsx:782
 #: src/components/settings/FleetManagement.tsx:269
 #: src/components/settings/PluginStudioModal.tsx:2110
-#: src/components/settings/ProfileSettingsModal.tsx:4144
-#: src/components/settings/ProfileSettingsModal.tsx:4207
+#: src/components/settings/ProfileSettingsModal.tsx:4151
+#: src/components/settings/ProfileSettingsModal.tsx:4214
 msgid "Add printer"
 msgstr ""
 
@@ -839,11 +839,11 @@ msgstr ""
 msgid "Add printer variant"
 msgstr ""
 
-#: src/components/settings/ProfileSettingsModal.tsx:5582
+#: src/components/settings/ProfileSettingsModal.tsx:5590
 msgid "Add printers"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:301
+#: src/components/settings/CtbTimingEditor.tsx:280
 msgid "Add range"
 msgstr ""
 
@@ -883,7 +883,7 @@ msgstr ""
 msgid "Adds a “Send to UVTools” option in the slicing panel."
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:481
+#: src/components/settings/CtbTimingEditor.tsx:460
 msgid "Adds a one-pixel gray-128 file layer before model layer 1 at the same Z height, with 0.01 s exposure, PWM 1/255, 0.1 mm lift, and zero waits and raw LOD."
 msgstr ""
 
@@ -928,7 +928,7 @@ msgstr ""
 msgid "After updating .env, restart the app, then click “I configured it”."
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:237
+#: src/components/settings/CtbTimingEditor.tsx:236
 msgid "All Fields"
 msgstr ""
 
@@ -1041,7 +1041,7 @@ msgctxt "Undo history entry"
 msgid "Apply orientation suggestion"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:442
+#: src/components/settings/CtbTimingEditor.tsx:421
 msgid "Apply raw LOD"
 msgstr ""
 
@@ -1053,7 +1053,7 @@ msgstr ""
 msgid "Apply this preset to the auto-support settings"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:428
+#: src/components/settings/CtbTimingEditor.tsx:407
 msgid "Apply to"
 msgstr ""
 
@@ -1590,7 +1590,7 @@ msgstr ""
 msgid "Binary STL (recommended)"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:363
+#: src/components/settings/CtbTimingEditor.tsx:342
 msgid "Blank inherits PWM from an earlier matching range or the burn-in or normal default. A saved 0% is explicit."
 msgstr ""
 
@@ -1619,19 +1619,19 @@ msgstr ""
 msgid "Boolean operation requires a manifold mesh"
 msgstr ""
 
-#: src/components/settings/profileFormAtoms.tsx:1014
+#: src/components/settings/profileFormAtoms.tsx:1008
 msgid "Bottle price"
 msgstr ""
 
-#: src/components/settings/profileFormAtoms.tsx:983
+#: src/components/settings/profileFormAtoms.tsx:977
 msgid "Bottle quantity"
 msgstr ""
 
-#: src/components/settings/profileFormAtoms.tsx:996
+#: src/components/settings/profileFormAtoms.tsx:990
 msgid "Bottle quantity unit"
 msgstr ""
 
-#: src/components/settings/profileFormAtoms.tsx:1026
+#: src/components/settings/profileFormAtoms.tsx:1020
 msgid "Bottle volume unavailable"
 msgstr ""
 
@@ -1644,7 +1644,7 @@ msgstr ""
 msgid "Bottom"
 msgstr ""
 
-#: src/components/settings/ProfileSettingsModal.tsx:6977
+#: src/components/settings/ProfileSettingsModal.tsx:6994
 msgid "Bottom layer count"
 msgstr ""
 
@@ -1770,19 +1770,15 @@ msgstr ""
 msgid "Bundle"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:269
+#: src/components/settings/CtbTimingEditor.tsx:257
 msgid "Burn-in"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:429
+#: src/components/settings/CtbTimingEditor.tsx:408
 msgid "Burn-in default"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:282
-msgid "Burn-in projector PWM"
-msgstr ""
-
-#: src/components/settings/CtbTimingEditor.tsx:275
+#: src/components/settings/CtbTimingEditor.tsx:263
 msgid "Burn-in seconds"
 msgstr ""
 
@@ -1799,15 +1795,15 @@ msgstr ""
 msgid "cached"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:273
+#: src/components/settings/CtbTimingEditor.tsx:261
 msgid "Calculate raw light-off delay"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:357
+#: src/components/settings/CtbTimingEditor.tsx:336
 msgid "Calculate raw LOD"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:435
+#: src/components/settings/CtbTimingEditor.tsx:414
 msgid "Calculated raw LOD"
 msgstr ""
 
@@ -2121,7 +2117,6 @@ msgstr ""
 
 #: src/components/controls/AutoRotationPanel.tsx:73
 #: src/components/layout/EmptySceneState.tsx:643
-#: src/components/settings/profileFormAtoms.tsx:935
 #: src/features/hollowing/HollowingPanel.tsx:301
 #: src/volumeAnalysis/IslandVolumes/components/IslandVolumesHierarchyCard.tsx:876
 msgid "Clear"
@@ -2183,11 +2178,11 @@ msgstr ""
 msgid "Clear starts at 55% and ramps to 65%."
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:379
+#: src/components/settings/CtbTimingEditor.tsx:358
 msgid "Clear this range’s motion overrides"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:390
+#: src/components/settings/CtbTimingEditor.tsx:369
 msgid "Clear Two Stage values"
 msgstr ""
 
@@ -2245,7 +2240,7 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:424
+#: src/components/settings/CtbTimingEditor.tsx:403
 msgid "Close calculator"
 msgstr ""
 
@@ -2374,7 +2369,7 @@ msgstr ""
 msgid "Close supports modal"
 msgstr ""
 
-#: src/components/settings/ProfileSettingsModal.tsx:6921
+#: src/components/settings/ProfileSettingsModal.tsx:6938
 msgid "Close tank material comparison"
 msgstr ""
 
@@ -2469,7 +2464,7 @@ msgstr ""
 msgid "Collapse folder"
 msgstr ""
 
-#: src/features/printing/components/CtbLayerInspector.tsx:54
+#: src/features/printing/components/CtbLayerInspector.tsx:55
 msgid "Collapse layer settings"
 msgstr ""
 
@@ -2483,7 +2478,6 @@ msgid "Collecting voxels"
 msgstr ""
 
 #: src/components/controls/IslandOverlayControls.tsx:120
-#: src/components/settings/profileFormAtoms.tsx:919
 msgid "Color"
 msgstr ""
 
@@ -2492,15 +2486,15 @@ msgctxt "Undo history entry"
 msgid "Color {modelName}"
 msgstr ""
 
+#: src/components/settings/profileFormAtoms.tsx:938
+msgid "Color name"
+msgstr ""
+
 #: src/components/controls/IslandVoxelControls.tsx:85
 msgid "Color Scheme"
 msgstr ""
 
-#: src/components/settings/profileFormAtoms.tsx:924
-msgid "Color swatch"
-msgstr ""
-
-#: src/components/settings/ProfileSettingsModal.tsx:5644
+#: src/components/settings/ProfileSettingsModal.tsx:5652
 msgid "Color variants"
 msgstr ""
 
@@ -2513,8 +2507,8 @@ msgstr ""
 msgid "Coming Soon!"
 msgstr ""
 
-#: src/components/settings/profileFormAtoms.tsx:966
-#: src/components/settings/profileFormAtoms.tsx:1056
+#: src/components/settings/profileFormAtoms.tsx:968
+#: src/components/settings/profileFormAtoms.tsx:1050
 msgid "Compatible Machines"
 msgstr ""
 
@@ -2651,7 +2645,7 @@ msgstr ""
 msgid "Connect it to slice and print."
 msgstr ""
 
-#: src/components/settings/ProfileSettingsModal.tsx:4918
+#: src/components/settings/ProfileSettingsModal.tsx:4925
 msgid "Connect Now"
 msgstr ""
 
@@ -2693,7 +2687,7 @@ msgstr ""
 msgid "Consolidating supports"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:458
+#: src/components/settings/CtbTimingEditor.tsx:437
 msgid "Constant-speed travel plus correction and target rest. Applying changes only raw LOD; explicit wait fields stay independent. Printer behavior may vary."
 msgstr ""
 
@@ -2923,15 +2917,15 @@ msgstr ""
 msgid "Crosses"
 msgstr ""
 
-#: src/features/printing/components/CtbLayerInspector.tsx:86
+#: src/features/printing/components/CtbLayerInspector.tsx:90
 msgid "CTB estimate uses exposure + all waits + the greater of motion time or light-off delay. Actual printer time depends on firmware."
 msgstr ""
 
-#: src/features/printing/components/CtbLayerInspector.tsx:25
+#: src/features/printing/components/CtbLayerInspector.tsx:26
 msgid "CTB V{version} · {layerCount} file layers · Stored layer record · Global mode flag"
 msgstr ""
 
-#: src/features/printing/components/CtbLayerInspector.tsx:24
+#: src/features/printing/components/CtbLayerInspector.tsx:25
 msgid "CTB V{version} · {layerCount} file layers · Stored layer record · Per-layer mode flag"
 msgstr ""
 
@@ -2939,7 +2933,7 @@ msgstr ""
 msgid "Cube"
 msgstr ""
 
-#: src/components/settings/profileFormAtoms.tsx:1018
+#: src/components/settings/profileFormAtoms.tsx:1012
 msgid "Currency"
 msgstr ""
 
@@ -3105,6 +3099,10 @@ msgstr ""
 msgid "Decrease value"
 msgstr ""
 
+#: src/components/settings/CtbTimingEditor.tsx:267
+msgid "Default Burn-in and Normal Projector PWM are in the Simple tab under Light Settings."
+msgstr ""
+
 #: src/components/settings/LocalBackupsSettingsTab.tsx:757
 msgid "Default directory"
 msgstr ""
@@ -3224,7 +3222,7 @@ msgstr ""
 msgid "Delete presets"
 msgstr ""
 
-#: src/components/settings/ProfileSettingsModal.tsx:4434
+#: src/components/settings/ProfileSettingsModal.tsx:4441
 msgid "Delete printer"
 msgstr ""
 
@@ -3293,7 +3291,7 @@ msgstr ""
 msgid "Density & Sizing"
 msgstr ""
 
-#: src/components/settings/profileFormAtoms.tsx:1043
+#: src/components/settings/profileFormAtoms.tsx:1037
 msgid "Density must be positive and finite; print mass is unavailable until corrected."
 msgstr ""
 
@@ -3367,7 +3365,7 @@ msgstr ""
 msgid "Diameter"
 msgstr ""
 
-#: src/components/settings/profileFormAtoms.tsx:1073
+#: src/components/settings/profileFormAtoms.tsx:1067
 msgid "Different material settings or output format"
 msgstr ""
 
@@ -3486,7 +3484,7 @@ msgid "Don't show again"
 msgstr ""
 
 #: src/components/controls/AutoRotationPanel.tsx:74
-#: src/components/settings/profileFormAtoms.tsx:1064
+#: src/components/settings/profileFormAtoms.tsx:1058
 #: src/features/hollowing/HollowingPanel.tsx:316
 msgid "Done"
 msgstr ""
@@ -3609,7 +3607,7 @@ msgstr ""
 
 #: src/components/controls/autoSupport/AutoSupportPresets.tsx:395
 #: src/components/controls/toolRailEntries.ts:59
-#: src/components/settings/ProfileSettingsModal.tsx:5647
+#: src/components/settings/ProfileSettingsModal.tsx:5655
 msgid "Duplicate"
 msgstr ""
 
@@ -3629,7 +3627,7 @@ msgctxt "Plate ordering mode: a grid that grows to stay square."
 msgid "Dynamic"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:395
+#: src/components/settings/CtbTimingEditor.tsx:374
 msgid "Each blank field inherits the bottom or normal setting. Later matching ranges win per field."
 msgstr ""
 
@@ -3785,11 +3783,11 @@ msgstr ""
 msgid "Enabled"
 msgstr ""
 
-#: src/features/printing/components/CtbLayerInspector.tsx:61
+#: src/features/printing/components/CtbLayerInspector.tsx:62
 msgid "Encoded CTB layer settings"
 msgstr ""
 
-#: src/features/printing/components/CtbLayerInspector.tsx:59
+#: src/features/printing/components/CtbLayerInspector.tsx:60
 msgid "Encoded layer settings"
 msgstr ""
 
@@ -3810,19 +3808,19 @@ msgstr ""
 msgid "Engine"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:156
+#: src/components/settings/CtbTimingEditor.tsx:155
 msgid "Enter a nonnegative number."
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:177
+#: src/components/settings/CtbTimingEditor.tsx:176
 msgid "Enter a percentage from 0 to 100, or clear to inherit."
 msgstr ""
 
-#: src/components/settings/profileFormAtoms.tsx:1038
+#: src/components/settings/profileFormAtoms.tsx:1032
 msgid "Enter a positive uncured density to calculate bottle volume and print cost from weight."
 msgstr ""
 
-#: src/components/settings/profileFormAtoms.tsx:987
+#: src/components/settings/profileFormAtoms.tsx:981
 msgid "Enter quantity"
 msgstr ""
 
@@ -3917,7 +3915,7 @@ msgstr ""
 msgid "Expand folder"
 msgstr ""
 
-#: src/features/printing/components/CtbLayerInspector.tsx:54
+#: src/features/printing/components/CtbLayerInspector.tsx:55
 msgid "Expand layer settings"
 msgstr ""
 
@@ -4014,7 +4012,7 @@ msgstr ""
 msgid "Exporting…"
 msgstr ""
 
-#: src/features/printing/components/CtbLayerInspector.tsx:72
+#: src/features/printing/components/CtbLayerInspector.tsx:76
 msgid "Exposure"
 msgstr ""
 
@@ -4159,11 +4157,11 @@ msgstr ""
 msgid "File"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:480
+#: src/components/settings/CtbTimingEditor.tsx:459
 msgid "File details"
 msgstr ""
 
-#: src/features/printing/components/CtbLayerInspector.tsx:15
+#: src/features/printing/components/CtbLayerInspector.tsx:16
 msgid "File layer {layerNumber}"
 msgstr ""
 
@@ -4227,7 +4225,7 @@ msgstr ""
 msgid "Finishing…"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:326
+#: src/components/settings/CtbTimingEditor.tsx:305
 msgid "First layer"
 msgstr ""
 
@@ -4239,7 +4237,7 @@ msgstr ""
 msgid "Fit Tolerance"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:460
+#: src/components/settings/CtbTimingEditor.tsx:439
 msgid "Fix the motion settings before applying raw LOD."
 msgstr ""
 
@@ -4396,7 +4394,7 @@ msgstr ""
 msgid "Generated file"
 msgstr ""
 
-#: src/features/printing/components/CtbLayerInspector.tsx:66
+#: src/features/printing/components/CtbLayerInspector.tsx:67
 msgid "Generated file path unavailable."
 msgstr ""
 
@@ -4735,7 +4733,7 @@ msgstr ""
 msgid "How much of the free width a contact tip may occupy. The default, 0.9, keeps the disc just inside the feature it lands on; lower values shrink every tip on a feature narrower than the band tip."
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:416
+#: src/components/settings/CtbTimingEditor.tsx:395
 msgid "How overlapping ranges work"
 msgstr ""
 
@@ -4760,7 +4758,7 @@ msgstr ""
 msgid "How the support forest is drawn"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:457
+#: src/components/settings/CtbTimingEditor.tsx:436
 msgid "How this estimate works"
 msgstr ""
 
@@ -4949,7 +4947,7 @@ msgstr ""
 msgid "Include Supports"
 msgstr ""
 
-#: src/components/settings/profileFormAtoms.tsx:1104
+#: src/components/settings/profileFormAtoms.tsx:1098
 msgid "Incompatible"
 msgstr ""
 
@@ -5021,9 +5019,9 @@ msgstr ""
 msgid "Infill Type"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:149
-#: src/components/settings/CtbTimingEditor.tsx:171
-#: src/components/settings/CtbTimingEditor.tsx:350
+#: src/components/settings/CtbTimingEditor.tsx:148
+#: src/components/settings/CtbTimingEditor.tsx:170
+#: src/components/settings/CtbTimingEditor.tsx:329
 msgid "Inherit"
 msgstr ""
 
@@ -5336,7 +5334,7 @@ msgstr ""
 msgid "Last backup on disk"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:331
+#: src/components/settings/CtbTimingEditor.tsx:310
 msgid "Last layer"
 msgstr ""
 
@@ -5431,7 +5429,7 @@ msgstr ""
 msgid "Layer Height"
 msgstr ""
 
-#: src/components/settings/ProfileSettingsModal.tsx:6972
+#: src/components/settings/ProfileSettingsModal.tsx:6989
 msgid "Layer height (mm)"
 msgstr ""
 
@@ -5439,15 +5437,15 @@ msgstr ""
 msgid "Layer height unit"
 msgstr ""
 
-#: src/components/settings/ProfileSettingsModal.tsx:6955
+#: src/components/settings/ProfileSettingsModal.tsx:6972
 msgid "Layer height, bottom layer count and transition layers must match across tanks. Choose which material supplies all three."
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:417
+#: src/components/settings/CtbTimingEditor.tsx:396
 msgid "Layer numbers exclude the startup dummy. Blank fields inherit; later matching ranges win independently for timing, motion, and PWM. A range PWM of 0% is explicit."
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:303
+#: src/components/settings/CtbTimingEditor.tsx:282
 msgid "Layer override ranges"
 msgstr ""
 
@@ -5541,11 +5539,11 @@ msgstr ""
 msgid "Lift 1 {liftStage1} + lift 2 {liftStage2} + retract 2 {retractStage2} + retract 1 {retractStage1}"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:376
+#: src/components/settings/CtbTimingEditor.tsx:355
 msgid "Lift and retract"
 msgstr ""
 
-#: src/features/printing/components/CtbLayerInspector.tsx:77
+#: src/features/printing/components/CtbLayerInspector.tsx:81
 msgid "Lift distance 1 / 2"
 msgstr ""
 
@@ -5553,7 +5551,7 @@ msgstr ""
 msgid "Lift speed (mm/min)"
 msgstr ""
 
-#: src/features/printing/components/CtbLayerInspector.tsx:78
+#: src/features/printing/components/CtbLayerInspector.tsx:82
 msgid "Lift speed 1 / 2"
 msgstr ""
 
@@ -5574,7 +5572,7 @@ msgid "Lift travel (mm)"
 msgstr ""
 
 #: src/components/layout/FirstRunOnboarding.tsx:259
-#: src/components/settings/CtbTimingEditor.tsx:345
+#: src/components/settings/CtbTimingEditor.tsx:324
 msgid "Light"
 msgstr ""
 
@@ -5584,11 +5582,7 @@ msgctxt "auto-support preset"
 msgid "Light"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:280
-msgid "Light PWM (%)"
-msgstr ""
-
-#: src/features/printing/components/CtbLayerInspector.tsx:73
+#: src/features/printing/components/CtbLayerInspector.tsx:77
 msgid "Light-off delay"
 msgstr ""
 
@@ -5806,7 +5800,7 @@ msgstr ""
 msgid "Locked"
 msgstr ""
 
-#: src/components/settings/ProfileSettingsModal.tsx:6991
+#: src/components/settings/ProfileSettingsModal.tsx:7008
 msgid "Locked materials cannot be changed. Unlock or make a custom copy before applying settings."
 msgstr ""
 
@@ -5907,7 +5901,7 @@ msgstr ""
 msgid "Manual updates"
 msgstr ""
 
-#: src/components/settings/profileFormAtoms.tsx:911
+#: src/components/settings/profileFormAtoms.tsx:922
 msgid "Manufacturer"
 msgstr ""
 
@@ -5956,8 +5950,8 @@ msgstr ""
 msgid "Material Anti-Aliasing Settings"
 msgstr ""
 
-#: src/components/settings/profileFormAtoms.tsx:931
-msgid "Material color swatch"
+#: src/components/settings/profileFormAtoms.tsx:919
+msgid "Material Profile"
 msgstr ""
 
 #: src/features/slicing/components/SlicingPanel.tsx:2740
@@ -6260,7 +6254,7 @@ msgstr ""
 msgid "Model geometry is unavailable. Reload the model before previewing."
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:295
+#: src/components/settings/CtbTimingEditor.tsx:274
 msgid "Model layer ranges"
 msgstr ""
 
@@ -6337,8 +6331,8 @@ msgstr ""
 msgid "Mortise edges"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:306
-#: src/components/settings/CtbTimingEditor.tsx:345
+#: src/components/settings/CtbTimingEditor.tsx:285
+#: src/components/settings/CtbTimingEditor.tsx:324
 msgid "Motion"
 msgstr ""
 
@@ -6346,15 +6340,15 @@ msgstr ""
 msgid "Motion {motionTime} + correction {correctionTime} + settle {restTime} = raw LOD {rawLod}"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:449
+#: src/components/settings/CtbTimingEditor.tsx:428
 msgid "Motion + correction"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:461
+#: src/components/settings/CtbTimingEditor.tsx:440
 msgid "Motion or calculator inputs changed since Apply. Reapply raw LOD if you want the new estimate; saved LOD and waits were left unchanged."
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:427
+#: src/components/settings/CtbTimingEditor.tsx:406
 msgid "Motion-time correction (s)"
 msgstr ""
 
@@ -6386,11 +6380,11 @@ msgctxt "Undo history entry"
 msgid "Move hole"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:333
+#: src/components/settings/CtbTimingEditor.tsx:312
 msgid "Move range earlier"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:337
+#: src/components/settings/CtbTimingEditor.tsx:316
 msgid "Move range later"
 msgstr ""
 
@@ -6451,7 +6445,7 @@ msgid "N/A"
 msgstr ""
 
 #: src/components/scene/SceneAutosaveRecoveryModal.tsx:144
-#: src/components/settings/profileFormAtoms.tsx:906
+#: src/components/settings/profileFormAtoms.tsx:927
 msgid "Name"
 msgstr ""
 
@@ -6508,7 +6502,7 @@ msgstr ""
 msgid "Never"
 msgstr ""
 
-#: src/components/settings/ProfileSettingsModal.tsx:5650
+#: src/components/settings/ProfileSettingsModal.tsx:5658
 msgid "New color"
 msgstr ""
 
@@ -6696,7 +6690,7 @@ msgstr ""
 msgid "No online printer is available for upload."
 msgstr ""
 
-#: src/components/settings/profileFormAtoms.tsx:952
+#: src/components/settings/profileFormAtoms.tsx:954
 msgid "No other printer uses the same material settings and file format"
 msgstr ""
 
@@ -6808,22 +6802,18 @@ msgstr ""
 msgid "None of these materials are available on <0>{newPrinterName}</0>."
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:270
+#: src/components/settings/CtbTimingEditor.tsx:258
 #: src/supports/Settings/components/TipSettingsCard.tsx:60
 #: src/supports/Settings/SupportSidebar.tsx:905
 #: src/supports/Settings/SupportSidebar.tsx:1069
 msgid "Normal"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:429
+#: src/components/settings/CtbTimingEditor.tsx:408
 msgid "Normal default"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:282
-msgid "Normal projector PWM"
-msgstr ""
-
-#: src/components/settings/CtbTimingEditor.tsx:275
+#: src/components/settings/CtbTimingEditor.tsx:263
 msgid "Normal seconds"
 msgstr ""
 
@@ -7209,7 +7199,7 @@ msgstr ""
 msgid "Optional details if you want them."
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:325
+#: src/components/settings/CtbTimingEditor.tsx:304
 msgid "Optional name"
 msgstr ""
 
@@ -7420,6 +7410,10 @@ msgstr ""
 #: src/components/organisms/modals/PrintingModals.tsx:874
 #: src/components/organisms/modals/PrintingModals.tsx:880
 msgid "Pending"
+msgstr ""
+
+#: src/components/settings/profileFormAtoms.tsx:2769
+msgid "Per-layer timing is controlled in the CTB Timing tab while it is enabled."
 msgstr ""
 
 #: src/supports/autoBracing/AutoBracingSettingsCard.tsx:141
@@ -7841,7 +7835,7 @@ msgstr ""
 msgid "Printer monitor"
 msgstr ""
 
-#: src/components/settings/ProfileSettingsModal.tsx:4903
+#: src/components/settings/ProfileSettingsModal.tsx:4910
 #: src/features/slicing/components/SlicingPanel.tsx:3236
 msgid "Printer not connected"
 msgstr ""
@@ -7997,11 +7991,11 @@ msgstr ""
 msgid "Projection and navigation behavior"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:361
+#: src/components/settings/CtbTimingEditor.tsx:340
 msgid "Projector light"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:169
+#: src/components/settings/CtbTimingEditor.tsx:168
 msgid "Projector PWM (%)"
 msgstr ""
 
@@ -8031,7 +8025,7 @@ msgstr ""
 msgid "Put the tenon back in the middle of the cut."
 msgstr ""
 
-#: src/features/printing/components/CtbLayerInspector.tsx:81
+#: src/features/printing/components/CtbLayerInspector.tsx:85
 msgid "PWM"
 msgstr ""
 
@@ -8039,7 +8033,7 @@ msgstr ""
 msgid "PWM {pwm}%"
 msgstr ""
 
-#: src/components/settings/profileFormAtoms.tsx:1032
+#: src/components/settings/profileFormAtoms.tsx:1026
 msgid "Quantity and density help"
 msgstr ""
 
@@ -8065,7 +8059,7 @@ msgstr ""
 msgid "Range {start}–{end}"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:324
+#: src/components/settings/CtbTimingEditor.tsx:303
 msgid "Range name"
 msgstr ""
 
@@ -8074,11 +8068,11 @@ msgstr ""
 msgid "Raw JSON"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:289
+#: src/components/settings/CtbTimingEditor.tsx:268
 msgid "Raw light-off delay and waits are independent."
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:423
+#: src/components/settings/CtbTimingEditor.tsx:402
 msgid "Raw light-off delay calculator"
 msgstr ""
 
@@ -8103,7 +8097,7 @@ msgstr ""
 msgid "Reading autosaved scene…"
 msgstr ""
 
-#: src/features/printing/components/CtbLayerInspector.tsx:66
+#: src/features/printing/components/CtbLayerInspector.tsx:69
 msgid "Reading settings from generated file…"
 msgstr ""
 
@@ -8379,7 +8373,7 @@ msgstr ""
 msgid "Remove Plugin?"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:341
+#: src/components/settings/CtbTimingEditor.tsx:320
 msgid "Remove range"
 msgstr ""
 
@@ -8722,7 +8716,7 @@ msgstr ""
 msgid "Resin"
 msgstr ""
 
-#: src/components/settings/profileFormAtoms.tsx:975
+#: src/components/settings/profileFormAtoms.tsx:945
 msgid "Resin Family"
 msgstr ""
 
@@ -8808,7 +8802,7 @@ msgstr ""
 msgid "Resuming…"
 msgstr ""
 
-#: src/features/printing/components/CtbLayerInspector.tsx:79
+#: src/features/printing/components/CtbLayerInspector.tsx:83
 msgid "Retract distance 1 / 2"
 msgstr ""
 
@@ -8816,7 +8810,7 @@ msgstr ""
 msgid "Retract speed (mm/min)"
 msgstr ""
 
-#: src/features/printing/components/CtbLayerInspector.tsx:80
+#: src/features/printing/components/CtbLayerInspector.tsx:84
 msgid "Retract speed 1 / 2"
 msgstr ""
 
@@ -8828,7 +8822,7 @@ msgstr ""
 msgid "Retract stage 2 travel (mm)"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:396
+#: src/components/settings/CtbTimingEditor.tsx:375
 msgid "Retract travel equals total lift travel in Simple mode."
 msgstr ""
 
@@ -9344,7 +9338,7 @@ msgstr ""
 msgid "Select at least two trunks to optimize."
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:262
+#: src/components/settings/CtbTimingEditor.tsx:250
 msgid "Select CTB V4 or V5 and Simple, Two Stage, or All Fields mode in the printer profile to use per-layer timing."
 msgstr ""
 
@@ -9574,10 +9568,6 @@ msgstr ""
 msgid "Set it to <0>High performance</0>, then restart DragonFruit."
 msgstr ""
 
-#: src/components/settings/profileFormAtoms.tsx:938
-msgid "Set swatch"
-msgstr ""
-
 #: src/components/settings/BackupsSettingsTab.tsx:1014
 #: src/components/settings/BackupsSettingsTab.tsx:1638
 msgid "Set up GitHub OAuth"
@@ -9591,7 +9581,7 @@ msgstr ""
 msgid "Set up private backups"
 msgstr ""
 
-#: src/components/settings/ProfileSettingsModal.tsx:6961
+#: src/components/settings/ProfileSettingsModal.tsx:6978
 msgid "Setting"
 msgstr ""
 
@@ -9628,7 +9618,7 @@ msgstr ""
 msgid "Shallow surfaces detected by the mesh-normal classifier (the surfaces auto-supports grid)"
 msgstr ""
 
-#: src/components/settings/profileFormAtoms.tsx:1057
+#: src/components/settings/profileFormAtoms.tsx:1051
 msgid "Share this material profile with other printers"
 msgstr ""
 
@@ -9821,7 +9811,7 @@ msgstr ""
 msgid "Signing key"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:235
+#: src/components/settings/CtbTimingEditor.tsx:234
 msgid "Simple"
 msgstr ""
 
@@ -10058,7 +10048,7 @@ msgstr ""
 msgid "Split along a curved seam that follows your drawn loop (zero-thickness mate)."
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:473
+#: src/components/settings/CtbTimingEditor.tsx:452
 msgid "Split into motion groups"
 msgstr ""
 
@@ -10114,7 +10104,7 @@ msgstr ""
 msgid "Stage"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:409
+#: src/components/settings/CtbTimingEditor.tsx:388
 msgid "Stage 2 retract travel must be at most total lift travel. Stage 1 retract uses the remaining distance."
 msgstr ""
 
@@ -10181,7 +10171,7 @@ msgstr ""
 msgid "Starting print…"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:479
+#: src/components/settings/CtbTimingEditor.tsx:458
 msgid "Startup dummy layer"
 msgstr ""
 
@@ -10390,7 +10380,7 @@ msgstr ""
 msgid "Switch to detailed single-printer view"
 msgstr ""
 
-#: src/components/settings/ProfileSettingsModal.tsx:5668
+#: src/components/settings/ProfileSettingsModal.tsx:5685
 msgid "Switching colors saves current edits. New color copies current edits into a separate material."
 msgstr ""
 
@@ -10408,8 +10398,8 @@ msgstr ""
 msgid "Tank {0}"
 msgstr ""
 
-#: src/components/settings/ProfileSettingsModal.tsx:6912
-#: src/components/settings/ProfileSettingsModal.tsx:6913
+#: src/components/settings/ProfileSettingsModal.tsx:6929
+#: src/components/settings/ProfileSettingsModal.tsx:6930
 msgid "Tank material settings do not match"
 msgstr ""
 
@@ -10431,7 +10421,7 @@ msgstr ""
 msgid "Tapered rectangular tenon — locks the parts against rotation."
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:426
+#: src/components/settings/CtbTimingEditor.tsx:405
 msgid "Target extra rest (s)"
 msgstr ""
 
@@ -10453,7 +10443,7 @@ msgstr ""
 msgid "Target printer"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:450
+#: src/components/settings/CtbTimingEditor.tsx:429
 msgid "Target rest"
 msgstr ""
 
@@ -10558,7 +10548,7 @@ msgstr ""
 msgid "The edits made in this dialog have not been saved."
 msgstr ""
 
-#: src/features/printing/components/CtbLayerInspector.tsx:68
+#: src/features/printing/components/CtbLayerInspector.tsx:72
 msgid "The file selects global settings mode; firmware may use global defaults instead of these stored layer values."
 msgstr ""
 
@@ -10793,8 +10783,8 @@ msgstr ""
 msgid "This machine is currently offline"
 msgstr ""
 
-#: src/components/settings/ProfileSettingsModal.tsx:6931
-#: src/components/settings/ProfileSettingsModal.tsx:6943
+#: src/components/settings/ProfileSettingsModal.tsx:6948
+#: src/components/settings/ProfileSettingsModal.tsx:6960
 msgid "This material is locked. Unlock it or make a custom copy before applying settings."
 msgstr ""
 
@@ -10842,16 +10832,16 @@ msgstr ""
 msgid "This printer works over the network only"
 msgstr ""
 
-#: src/components/settings/ProfileSettingsModal.tsx:4906
+#: src/components/settings/ProfileSettingsModal.tsx:4913
 #: src/features/slicing/components/SlicingPanel.tsx:3268
 msgid "This printer works over the network only. Connect it to upload or print."
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:463
+#: src/components/settings/CtbTimingEditor.tsx:442
 msgid "This range contains different effective motion. Split it before applying one raw LOD:"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:384
+#: src/components/settings/CtbTimingEditor.tsx:363
 msgid "This range contains Two Stage values. Select Two Stage mode or clear those values before export."
 msgstr ""
 
@@ -10941,12 +10931,12 @@ msgstr ""
 msgid "Timestamp"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:305
-#: src/components/settings/CtbTimingEditor.tsx:345
+#: src/components/settings/CtbTimingEditor.tsx:284
+#: src/components/settings/CtbTimingEditor.tsx:324
 msgid "Timing"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:259
+#: src/components/settings/CtbTimingEditor.tsx:247
 msgid "Timing plan is off. Simple format timing fields remain active; turn this on to use the timing table, startup dummy, and layer ranges."
 msgstr ""
 
@@ -11052,11 +11042,11 @@ msgctxt "Undo history entry"
 msgid "Transform {modelName}"
 msgstr ""
 
-#: src/components/settings/ProfileSettingsModal.tsx:6982
+#: src/components/settings/ProfileSettingsModal.tsx:6999
 msgid "Transition layers"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:452
+#: src/components/settings/CtbTimingEditor.tsx:431
 msgid "Travel breakdown"
 msgstr ""
 
@@ -11096,7 +11086,7 @@ msgstr ""
 msgid "Try again"
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:236
+#: src/components/settings/CtbTimingEditor.tsx:235
 msgid "Two Stage"
 msgstr ""
 
@@ -11104,7 +11094,7 @@ msgstr ""
 msgid "UI & Theme"
 msgstr ""
 
-#: src/features/printing/components/CtbLayerInspector.tsx:29
+#: src/features/printing/components/CtbLayerInspector.tsx:30
 msgid "Unable to inspect this file: {error}"
 msgstr ""
 
@@ -11121,11 +11111,11 @@ msgstr ""
 msgid "Unavailable"
 msgstr ""
 
-#: src/components/settings/ProfileSettingsModal.tsx:5664
+#: src/components/settings/ProfileSettingsModal.tsx:5681
 msgid "Uncolored"
 msgstr ""
 
-#: src/components/settings/profileFormAtoms.tsx:1003
+#: src/components/settings/profileFormAtoms.tsx:997
 msgid "Uncured density (g/mL, optional)"
 msgstr ""
 
@@ -11400,7 +11390,7 @@ msgstr ""
 msgid "Use auto-discover or enter the path to {executableLabel} manually."
 msgstr ""
 
-#: src/components/settings/CtbTimingEditor.tsx:256
+#: src/components/settings/CtbTimingEditor.tsx:244
 msgid "Use CTB timing plan"
 msgstr ""
 
@@ -11474,7 +11464,7 @@ msgstr ""
 msgid "v{0}"
 msgstr ""
 
-#: src/features/printing/components/CtbLayerInspector.tsx:84
+#: src/features/printing/components/CtbLayerInspector.tsx:88
 msgid "Values read from the generated file. Retract distance 1 is total lift minus retract distance 2."
 msgstr ""
 
@@ -11634,7 +11624,7 @@ msgstr ""
 msgid "VOXL Scene (.voxl)"
 msgstr ""
 
-#: src/features/printing/components/CtbLayerInspector.tsx:75
+#: src/features/printing/components/CtbLayerInspector.tsx:79
 msgid "Wait after cure"
 msgstr ""
 
@@ -11642,7 +11632,7 @@ msgstr ""
 msgid "Wait after cure (s)"
 msgstr ""
 
-#: src/features/printing/components/CtbLayerInspector.tsx:76
+#: src/features/printing/components/CtbLayerInspector.tsx:80
 msgid "Wait after lift"
 msgstr ""
 
@@ -11650,7 +11640,7 @@ msgstr ""
 msgid "Wait after lift (s)"
 msgstr ""
 
-#: src/features/printing/components/CtbLayerInspector.tsx:74
+#: src/features/printing/components/CtbLayerInspector.tsx:78
 msgid "Wait before cure"
 msgstr ""
 
@@ -11744,7 +11734,7 @@ msgstr ""
 msgid "Weight / support"
 msgstr ""
 
-#: src/components/settings/profileFormAtoms.tsx:1033
+#: src/components/settings/profileFormAtoms.tsx:1027
 msgid "Weight needs a positive uncured density to calculate bottle volume and print cost. When switching units without density, enter the new quantity."
 msgstr ""
 
@@ -11938,7 +11928,7 @@ msgstr ""
 msgid "Your printer is ready. Drag a model in to start preparing your first print."
 msgstr ""
 
-#: src/features/printing/components/CtbLayerInspector.tsx:71
+#: src/features/printing/components/CtbLayerInspector.tsx:75
 msgid "Z"
 msgstr ""
 

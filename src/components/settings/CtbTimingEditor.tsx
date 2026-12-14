@@ -73,7 +73,6 @@ type Props = {
   draft: MaterialDraft;
   onDraftChange: React.Dispatch<React.SetStateAction<MaterialDraft>>;
   outputValues: LocalSettingsByOutputDraft;
-  onOutputValuesChange: React.Dispatch<React.SetStateAction<LocalSettingsByOutputDraft>>;
   adapter: PluginLocalMaterialSettingsAdapterContract | null;
   settingsMode: string;
   formatVersion: string;
@@ -178,7 +177,7 @@ function PwmNumber({ value, onChange }: {
   </label>;
 }
 
-export function CtbTimingEditor({ draft, onDraftChange, outputValues, onOutputValuesChange, adapter, settingsMode, formatVersion, view }: Props) {
+export function CtbTimingEditor({ draft, onDraftChange, outputValues, adapter, settingsMode, formatVersion, view }: Props) {
   const { _ } = useLingui();
   const fmt = useLocaleFormat();
   const values = outputValues['.ctb'] ?? {};
@@ -235,17 +234,6 @@ export function CtbTimingEditor({ draft, onDraftChange, outputValues, onOutputVa
   const modeLabel = settingsMode.trim().toLowerCase() === 'simple' ? _(msg`Simple`)
     : settingsMode.trim().toLowerCase() === 'twostage' ? _(msg`Two Stage`)
       : settingsMode.trim().toLowerCase() === 'allfields' ? _(msg`All Fields`) : settingsMode;
-  const pwmField = adapter?.fields.find((field) => field.key === 'projectorPwmPercent');
-  const bottomPwmField = adapter?.fields.find((field) => field.key === 'bottomProjectorPwmPercent');
-  const pwmValue = (field: typeof pwmField) => {
-    if (!field) return 100;
-    const raw = Object.prototype.hasOwnProperty.call(values, field.key) ? values[field.key] : field.defaultValue;
-    const parsed = Number(raw);
-    return Number.isFinite(parsed) ? parsed : Number(field.defaultValue) || 100;
-  };
-  const setPwmValue = (key: string, value: number) => onOutputValuesChange((current) => ({
-    ...current, '.ctb': { ...current['.ctb'], [key]: value },
-  }));
   const setCalculatorTarget = (target: string) => { setApplyTarget(target); setCalculatorOpen(true); };
 
   return <div className="space-y-3">
@@ -276,16 +264,7 @@ export function CtbTimingEditor({ draft, onDraftChange, outputValues, onOutputVa
             value={config.defaults[kind][key]} onChange={(value) => updateDefault(kind, key, value ?? 0)} />)}
         </React.Fragment>)}
       </fieldset>
-      {(pwmField || bottomPwmField) && <div className="grid grid-cols-[minmax(110px,1fr)_minmax(0,1fr)_minmax(0,1fr)] gap-2 items-center border-t pt-3" style={{ borderColor: 'var(--border-subtle)' }}>
-        <span className="text-xs font-semibold"><Trans>Light PWM (%)</Trans></span>
-        {[bottomPwmField, pwmField].map((field, index) => field && <label key={field.key} className="block text-xs">
-          <span className="sr-only">{index === 0 ? _(msg`Burn-in projector PWM`) : _(msg`Normal projector PWM`)}</span>
-          <div className="relative"><NumberInput className={fieldClass} style={cardStyle}
-            min={field.min ?? 1} max={field.max ?? 100} step={field.step ?? 1} value={pwmValue(field)}
-            onChange={(value) => setPwmValue(field.key, value)} showStepper={false} />
-          </div>
-        </label>)}
-      </div>}
+      <p className="text-xs" style={{ color: 'var(--text-muted)' }}><Trans>Default Burn-in and Normal Projector PWM are in the Simple tab under Light Settings.</Trans></p>
       <p className="text-xs" style={{ color: 'var(--text-muted)' }}><Trans>Raw light-off delay and waits are independent.</Trans></p>
     </div>}
 

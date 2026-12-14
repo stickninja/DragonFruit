@@ -951,10 +951,16 @@ export function ProfileSettingsModal({
       .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
       .map((tab, index) => ({ id: tab.id, title: tab.title, order: tab.order ?? (index + 1) * 10 }));
     const isCtb = selectedPrinter?.display.outputFormat.trim().toLowerCase() === '.ctb';
-    const meta = { id: 'meta', title: isCtb ? 'Material' : 'Meta', order: 1000 };
+    const meta = { id: 'meta', title: 'Meta', order: 1000 };
     const antiAliasing = { id: 'anti-aliasing', title: 'Anti-Aliasing', order: 1010 };
     return isCtb
-      ? [meta, { id: 'ctb-timing', title: 'Timing', order: 25 }, { id: 'ctb-overrides', title: 'Layer overrides', order: 26 }, ...declared, antiAliasing]
+      ? [
+          ...declared,
+          meta,
+          antiAliasing,
+          { id: 'ctb-timing', title: 'CTB Timing', order: 1020 },
+          { id: 'ctb-overrides', title: 'Layer Overrides', order: 1030 },
+        ]
       : [...declared, meta, antiAliasing];
   }, [selectedLocalMaterialSettingsAdapter, selectedPrinter?.display.outputFormat, usePluginLocalSettingsAsReplacement]);
 
@@ -3669,6 +3675,7 @@ export function ProfileSettingsModal({
       brand: selectedMaterial.brand,
       colorName: selectedMaterial.colorName,
       colorHex: selectedMaterial.colorHex,
+      color: selectedMaterial.color,
       currencyCode: selectedMaterial.currencyCode,
       bottlePrice: selectedMaterial.bottlePrice,
       bottleCapacityMl: selectedMaterial.bottleCapacityMl,
@@ -5239,7 +5246,8 @@ export function ProfileSettingsModal({
                     type="button"
                     onClick={handleCreateColorVariant}
                     disabled={!selectedMaterial}
-                    variant="secondary" size="auto" className="!h-8 !px-3 !py-0 text-xs inline-flex items-center justify-center gap-1 rounded-md disabled:opacity-45"
+                    variant="secondary" size="auto" className="!h-8 !px-3 !py-0 text-sm inline-flex items-center justify-center gap-1 rounded-md disabled:opacity-45"
+                    style={{ color: 'var(--text-strong)' }}
                     title="Copy all print settings into a separate editable color profile"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -5641,7 +5649,7 @@ export function ProfileSettingsModal({
                     onLocalSettingsByOutputChange={setEditMaterialLocalSettingsByOutput}
                     metaExtra={<div className="rounded-xl border p-3 space-y-2" style={{ borderColor: 'var(--border-subtle)', background: 'var(--surface-2)' }}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-semibold"><Trans>Color variants</Trans></span>
+                      <span className="ui-meta font-semibold uppercase tracking-wide"><Trans>Color variants</Trans></span>
                       <div className="flex items-center gap-1.5">
                         <Button type="button" variant="secondary" size="xs" onClick={handleDuplicateEditedMaterial}>
                           <Copy className="w-3.5 h-3.5" /> <Trans>Duplicate</Trans>
@@ -5660,7 +5668,16 @@ export function ProfileSettingsModal({
                             onClick={() => handleSelectEditedColorVariant(material)}
                             className="inline-flex items-center gap-1.5"
                             style={material.id === selectedMaterial.id ? accentSecondaryActionStyle92 : undefined}>
-                            {material.colorHex && <span aria-hidden="true" className="h-3 w-3 rounded-full border" style={{ background: material.colorHex, borderColor: 'var(--border-strong)' }} />}
+                            {(material.colorHex || material.color) && (
+                              <span
+                                aria-hidden="true"
+                                className="h-3.5 w-3.5 rounded-[4px]"
+                                style={{
+                                  background: material.colorHex || material.color,
+                                  boxShadow: 'inset 0 0 0 1px rgba(0, 0, 0, 0.35), 0 0 0 1px var(--border-subtle)',
+                                }}
+                              />
+                            )}
                             {material.colorName?.trim() || <Trans>Uncolored</Trans>}
                           </Button>
                         ))}

@@ -53,7 +53,7 @@ test('material colors survive legacy load, persistence, duplication, and printer
         overrides: [{ id: 'layer-10', startLayer: 10, endLayer: 10, values: { lightOffDelaySec: 32 }, pwmPercent: 50 }],
         startupDummy: true,
       },
-      colorName: ' Red ', colorHex: '#aBc123',
+      colorName: ' Red ', colorHex: '#aBc123', color: '#abcdef',
     });
     const persistedBeforeDraft = storage.get('dragonfruit-profiles-v1');
     const countBeforeDraft = getProfileStoreSnapshot().materialProfiles.length;
@@ -62,14 +62,17 @@ test('material colors survive legacy load, persistence, duplication, and printer
     assert.equal(getProfileStoreSnapshot().materialProfiles.length, countBeforeDraft);
     assert.equal(draft.officialTemplateId, undefined);
     assert.equal(draft.colorName, undefined);
+    assert.equal(draft.color, undefined);
     const variantId = addMaterialProfile(printerId, draft);
     assert.notEqual(variantId, baseId);
     const base = getProfileStoreSnapshot().materialProfiles.find((material) => material.id === baseId)!;
     let variant = getProfileStoreSnapshot().materialProfiles.find((material) => material.id === variantId)!;
     assert.equal(base.colorName, 'Red');
     assert.equal(base.colorHex, '#ABC123');
+    assert.equal(base.color, '#abcdef');
     assert.equal(variant.colorName, undefined);
     assert.equal(variant.colorHex, undefined);
+    assert.equal(variant.color, undefined);
     assert.equal(variant.normalExposureSec, 2.3);
     assert.equal(variant.localSettingsByOutput?.['.ctb']?.waitBeforeCure, 1.5);
     assert.notStrictEqual(variant.scaleCompensationPct, base.scaleCompensationPct);

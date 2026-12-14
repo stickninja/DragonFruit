@@ -2655,6 +2655,7 @@ export function createMaterialColorVariantDraft(source: MaterialProfile): Omit<M
         brand: source.brand,
         colorName: undefined,
         colorHex: undefined,
+        color: undefined,
         officialTemplateId: undefined,
         officialTemplateVersion: undefined,
         currencyCode: source.currencyCode,
