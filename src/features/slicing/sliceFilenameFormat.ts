@@ -12,6 +12,8 @@ export type SliceFilenameContext = {
   plateName?: string;
   /** Output extension, used to place an implicit plate suffix before it. */
   extension?: string;
+  /** When true (e.g. colliding multi-plate batch export), appends `_plateNN` if `{plate_index}` is omitted or truncated. */
+  ensurePlateSuffix?: boolean;
 };
 
 export type SliceFilenameResult = {
@@ -177,7 +179,7 @@ export function resolveSliceFilenameFormat(format: string, context: SliceFilenam
   const hasPlateIndex = format.includes('{plate_index}');
   const indexMayBeTruncated = expanded.length > MAX_BASENAME_UTF16_UNITS
     || new TextEncoder().encode(expanded).length > MAX_BASENAME_BYTES;
-  const plateSuffix = plateIndex != null && (!hasPlateIndex || indexMayBeTruncated)
+  const plateSuffix = context.ensurePlateSuffix === true && plateIndex != null && (!hasPlateIndex || indexMayBeTruncated)
     ? `_plate${String(plateIndex).padStart(2, '0')}`
     : '';
   const extension = context.extension?.trim().replace(/^\.+/, '').toLowerCase() ?? '';
@@ -192,4 +194,22 @@ export function resolveSliceFilenameFormat(format: string, context: SliceFilenam
       ? 'Unsafe characters or excess length were adjusted for the filename.'
       : null,
   };
+}
+
+/** Resolves a multi-plate batch and appends plate indices only when the formatted outputs collide. */
+export function resolveBatchSliceFilenames(
+  format: string,
+  contexts: readonly SliceFilenameContext[],
+  rawExtension: string,
+): { results: SliceFilenameResult[]; ensurePlateSuffix: boolean } {
+  const results = contexts.map((ctx) => resolveSliceFilenameFormat(format, { ...ctx, ensurePlateSuffix: false }));
+  if (results.some((entry) => !entry.basename)) {
+    return { results, ensurePlateSuffix: false };
+  }
+  const names = results.map((entry) => appendSliceExtension(entry.basename!, rawExtension).toLowerCase());
+  if (new Set(names).size < names.length) {
+    const disambiguated = contexts.map((ctx) => resolveSliceFilenameFormat(format, { ...ctx, ensurePlateSuffix: true }));
+    return { results: disambiguated, ensurePlateSuffix: true };
+  }
+  return { results, ensurePlateSuffix: false };
 }

@@ -7,6 +7,7 @@ import {
   DEFAULT_SLICE_FILENAME_FORMAT,
   getSavedSliceFilenameFormat,
   inferSliceFilenameHeightUnit,
+  resolveBatchSliceFilenames,
   resolveSliceFilenameFormat,
   resolveSliceOutputExtension,
   sanitizeSliceFilenameBase,
@@ -43,26 +44,82 @@ test('height unit selector converts saved tokens and legacy micron suffixes', ()
   assert.equal(convertSliceFilenameHeightUnit('{layer_height_um}um', 'um'), '{layer_height_um}µm');
 });
 
-test('plate context keeps batch outputs distinct with and without plate placeholders', () => {
-  const first = resolveSliceFilenameFormat('{material_name}', { ...context, plateIndex: 1, plateName: 'Left' });
-  const second = resolveSliceFilenameFormat('{material_name}', { ...context, plateIndex: 2, plateName: 'Left' });
+test('without ensurePlateSuffix, plate index is omitted unless explicitly requested', () => {
+  assert.equal(resolveSliceFilenameFormat('{printer_name}', { ...context, plateIndex: 1, plateName: 'Left' }).basename, 'Photon_X');
+  assert.equal(resolveSliceFilenameFormat('{material_name}', { ...context, plateIndex: 1, plateName: 'Left' }).basename, 'Résine_Tough');
+  assert.equal(resolveSliceFilenameFormat('{plate_name}_{plate_index}', { ...context, plateIndex: 2, plateName: 'Left' }).basename, 'Left_02');
+  assert.equal(resolveSliceFilenameFormat('{plate_name}', { ...context, plateIndex: 1, plateName: 'Left' }).basename, 'Left');
+  assert.equal(appendSliceExtension('Left_02.CTB', 'ctb'), 'Left_02.ctb');
+});
+
+test('with ensurePlateSuffix, plate outputs stay distinct with and without plate placeholders', () => {
+  const first = resolveSliceFilenameFormat('{material_name}', { ...context, plateIndex: 1, plateName: 'Left', ensurePlateSuffix: true });
+  const second = resolveSliceFilenameFormat('{material_name}', { ...context, plateIndex: 2, plateName: 'Left', ensurePlateSuffix: true });
   assert.equal(first.basename, 'Résine_Tough_plate01');
   assert.equal(second.basename, 'Résine_Tough_plate02');
-  assert.equal(resolveSliceFilenameFormat('{plate_name}_{plate_index}', { ...context, plateIndex: 2, plateName: 'Left' }).basename, 'Left_02');
-  assert.equal(appendSliceExtension('Left_02.CTB', 'ctb'), 'Left_02.ctb');
-  assert.equal(resolveSliceFilenameFormat('foo.ctb', { ...context, plateIndex: 1, extension: 'ctb' }).basename, 'foo_plate01.ctb');
+  assert.equal(resolveSliceFilenameFormat('foo.ctb', { ...context, plateIndex: 1, extension: 'ctb', ensurePlateSuffix: true }).basename, 'foo_plate01.ctb');
   assert.equal(appendSliceExtension('foo_plate01.ctb', 'ctb'), 'foo_plate01.ctb');
   const longName = '界'.repeat(100);
-  const longFirst = resolveSliceFilenameFormat('{plate_name}', { ...context, plateName: longName, plateIndex: 1, extension: 'ctb' });
-  const longSecond = resolveSliceFilenameFormat('{plate_name}', { ...context, plateName: longName, plateIndex: 2, extension: 'ctb' });
+  const longFirst = resolveSliceFilenameFormat('{plate_name}', { ...context, plateName: longName, plateIndex: 1, extension: 'ctb', ensurePlateSuffix: true });
+  const longSecond = resolveSliceFilenameFormat('{plate_name}', { ...context, plateName: longName, plateIndex: 2, extension: 'ctb', ensurePlateSuffix: true });
   assert.notEqual(longFirst.basename, longSecond.basename);
   assert.match(longFirst.basename ?? '', /_plate01$/);
   assert.match(longSecond.basename ?? '', /_plate02$/);
   assert.ok(new TextEncoder().encode(appendSliceExtension(longFirst.basename!, 'ctb')).length <= 255);
-  const explicitIndexAfterLongName = resolveSliceFilenameFormat('{plate_name}_{plate_index}', {
-    ...context, plateName: longName, plateIndex: 2, extension: 'ctb',
+  assert.ok(new TextEncoder().encode(appendSliceExtension(longSecond.basename!, 'ctb')).length <= 255);
+  const explicitIndexAfterLongNameFirst = resolveSliceFilenameFormat('{plate_name}_{plate_index}', {
+    ...context, plateName: longName, plateIndex: 1, extension: 'ctb', ensurePlateSuffix: true,
   });
-  assert.match(explicitIndexAfterLongName.basename ?? '', /_plate02$/);
+  const explicitIndexAfterLongNameSecond = resolveSliceFilenameFormat('{plate_name}_{plate_index}', {
+    ...context, plateName: longName, plateIndex: 2, extension: 'ctb', ensurePlateSuffix: true,
+  });
+  assert.match(explicitIndexAfterLongNameFirst.basename ?? '', /_plate01$/);
+  assert.match(explicitIndexAfterLongNameSecond.basename ?? '', /_plate02$/);
+  assert.ok(new TextEncoder().encode(appendSliceExtension(explicitIndexAfterLongNameFirst.basename!, 'ctb')).length <= 255);
+  assert.ok(new TextEncoder().encode(appendSliceExtension(explicitIndexAfterLongNameSecond.basename!, 'ctb')).length <= 255);
+});
+
+test('resolveBatchSliceFilenames adds plate suffixes only when plates would collide', () => {
+  const distinct = resolveBatchSliceFilenames('{plate_name}', [
+    { ...context, plateIndex: 1, plateName: 'Left', extension: 'ctb' },
+    { ...context, plateIndex: 2, plateName: 'Right', extension: 'ctb' },
+  ], 'ctb');
+  assert.equal(distinct.ensurePlateSuffix, false);
+  assert.deepEqual(distinct.results.map((entry) => entry.basename), ['Left', 'Right']);
+
+  const collidingPrinter = resolveBatchSliceFilenames('{printer_name}', [
+    { ...context, plateIndex: 1, plateName: 'Left', extension: 'ctb' },
+    { ...context, plateIndex: 2, plateName: 'Right', extension: 'ctb' },
+  ], 'ctb');
+  assert.equal(collidingPrinter.ensurePlateSuffix, true);
+  assert.deepEqual(collidingPrinter.results.map((entry) => entry.basename), ['Photon_X_plate01', 'Photon_X_plate02']);
+
+  const duplicatePlateNames = resolveBatchSliceFilenames('{plate_name}', [
+    { ...context, plateIndex: 1, plateName: 'Left', extension: 'ctb' },
+    { ...context, plateIndex: 2, plateName: 'Left', extension: 'ctb' },
+  ], 'ctb');
+  assert.equal(duplicatePlateNames.ensurePlateSuffix, true);
+  assert.deepEqual(duplicatePlateNames.results.map((entry) => entry.basename), ['Left_plate01', 'Left_plate02']);
+
+  const longName = '界'.repeat(100);
+  const truncatedLongNames = resolveBatchSliceFilenames('{plate_name}_{plate_index}', [
+    { ...context, plateIndex: 1, plateName: longName, extension: 'ctb' },
+    { ...context, plateIndex: 2, plateName: longName, extension: 'ctb' },
+  ], 'ctb');
+  assert.equal(truncatedLongNames.ensurePlateSuffix, true);
+  assert.match(truncatedLongNames.results[0].basename ?? '', /_plate01$/);
+  assert.match(truncatedLongNames.results[1].basename ?? '', /_plate02$/);
+  assert.notEqual(truncatedLongNames.results[0].basename, truncatedLongNames.results[1].basename);
+  assert.ok(new TextEncoder().encode(appendSliceExtension(truncatedLongNames.results[0].basename!, 'ctb')).length <= 255);
+  assert.ok(new TextEncoder().encode(appendSliceExtension(truncatedLongNames.results[1].basename!, 'ctb')).length <= 255);
+
+  const invalid = resolveBatchSliceFilenames('{unknown}', [
+    { ...context, plateIndex: 1, plateName: 'Left', extension: 'ctb' },
+    { ...context, plateIndex: 2, plateName: 'Right', extension: 'ctb' },
+  ], 'ctb');
+  assert.equal(invalid.ensurePlateSuffix, false);
+  assert.equal(invalid.results[0].basename, null);
+  assert.ok(invalid.results[0].error);
 });
 
 test('unknown and malformed placeholders have actionable errors', () => {

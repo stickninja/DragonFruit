@@ -94,7 +94,7 @@ export function SliceFilenameFormatEditor({ format, context, extension, onChange
       <details className="text-xs" style={{ color: 'var(--text-muted)' }}>
         <summary className="cursor-pointer"><Trans>Placeholder reference</Trans></summary>
         <p className="pt-1 leading-relaxed">
-          <Trans>Printer, timestamp, material, layer height in mm or µm, plate index, and plate name. Plate numbers are added automatically when the pattern omits the index.</Trans>
+          <Trans>Printer, timestamp, material, layer height in mm or µm, plate index, and plate name. Plate numbers are added automatically only when a multi-plate batch export would otherwise produce duplicate filenames.</Trans>
         </p>
       </details>
     </section>

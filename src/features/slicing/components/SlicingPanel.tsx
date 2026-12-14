@@ -52,6 +52,7 @@ import { resolveCompositeMaterialLabel } from '@/utils/materialLabel';
 import {
   appendSliceExtension,
   getSavedSliceFilenameFormat,
+  resolveBatchSliceFilenames,
   resolveSliceFilenameFormat,
   resolveSliceOutputExtension,
   subscribeSliceFilenameFormat,
@@ -1903,6 +1904,7 @@ export function SlicingPanel({
     batch?: {
       destinationDirectory: string;
       timestamp: Date;
+      ensurePlateSuffix?: boolean;
       completed: Array<{
         artifact: SliceExportArtifact;
         plateId?: string;
@@ -1953,6 +1955,7 @@ export function SlicingPanel({
       timestamp: jobTime,
       plateIndex: scope && plateSliceScopes ? plateSliceScopes.indexOf(scope) + 1 : undefined,
       plateName: scope?.plateName || scopeFilenameBase || sliceFilenameBase,
+      ensurePlateSuffix: batch?.ensurePlateSuffix,
     });
     if (!jobFilename.basename) {
       alert(jobFilename.error ?? _(msg`Choose a valid filename pattern.`));
@@ -2305,21 +2308,25 @@ export function SlicingPanel({
     // What the run is about to write, so a folder that already holds any of those names — or a
     // pair of plates named the same — can be asked about before a file is lost to it.
     const batchTimestamp = new Date();
-    const targetNames = populatedPlateScopes.map((scope) => {
+    const batchContexts = populatedPlateScopes.map((scope) => {
       const scopeBase = resolvePlateOutputBaseName({
         plateName: scope.plateName,
         plateNumberLabel: plateNumberPlaceholder(populatedPlateScopes.indexOf(scope) + 1, _),
         plateModels: models.filter((model) => scope.modelIds.includes(model.id)),
       });
-      const resolved = resolveSliceFilenameFormat(sliceFilenameFormat, {
+      return {
         ...filenameContext,
         timestamp: batchTimestamp,
         plateIndex: plateSliceScopes ? plateSliceScopes.indexOf(scope) + 1 : undefined,
         plateName: scope.plateName || scopeBase,
         extension: outputExtension,
-      });
-      return resolved;
+      };
     });
+    const { results: targetNames, ensurePlateSuffix } = resolveBatchSliceFilenames(
+      sliceFilenameFormat,
+      batchContexts,
+      outputExtension,
+    );
     const invalidName = targetNames.find((name) => !name.basename);
     if (invalidName) {
       alert(invalidName.error ?? _(msg`Choose a valid filename pattern.`));
@@ -2344,7 +2351,7 @@ export function SlicingPanel({
       savedPath?: string;
     }> = [];
     for (const scope of populatedPlateScopes) {
-      const sliced = await handleSliceZipExport(scope, { destinationDirectory, timestamp: batchTimestamp, completed });
+      const sliced = await handleSliceZipExport(scope, { destinationDirectory, timestamp: batchTimestamp, ensurePlateSuffix, completed });
       if (!sliced) break;
     }
 

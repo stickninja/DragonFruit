@@ -225,7 +225,7 @@ msgctxt "Undo history entry"
 msgid "{count, plural, one {Scale # model} other {Scale # models}}"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:216
+#: src/features/slicing/components/SlicingPanel.tsx:217
 msgid "{count, plural, one {Sliced # plate.} other {Sliced # plates.}}"
 msgstr ""
 
@@ -282,7 +282,7 @@ msgid "{hours} h {paddedMinutes} min"
 msgstr "{hours} h {paddedMinutes} min"
 
 #. Estimated print time: hours and minutes, as in "2h 5m".
-#: src/features/slicing/components/SlicingPanel.tsx:308
+#: src/features/slicing/components/SlicingPanel.tsx:309
 msgid "{hours}h {minutes}m"
 msgstr ""
 
@@ -296,11 +296,11 @@ msgstr ""
 msgid "{islandCount, plural, one {# island detected} other {# islands detected}}"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:195
+#: src/features/slicing/components/SlicingPanel.tsx:196
 msgid "{materialId} (Remote ID)"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:191
+#: src/features/slicing/components/SlicingPanel.tsx:192
 msgid "{materialName} ({sourceName})"
 msgstr ""
 
@@ -315,7 +315,7 @@ msgid "{minutes} min {seconds} s"
 msgstr ""
 
 #. Estimated print time: minutes and two-digit seconds, as in "8m 05s".
-#: src/features/slicing/components/SlicingPanel.tsx:309
+#: src/features/slicing/components/SlicingPanel.tsx:310
 msgid "{minutes}m {paddedSeconds}s"
 msgstr ""
 
@@ -350,11 +350,11 @@ msgstr ""
 msgid "{pct}%"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:183
+#: src/features/slicing/components/SlicingPanel.tsx:184
 msgid "{pixels}px Edge Blur"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:179
+#: src/features/slicing/components/SlicingPanel.tsx:180
 msgid "{pixels}px XY · {layers}L Z"
 msgstr ""
 
@@ -372,7 +372,7 @@ msgstr ""
 msgid "{printer} is offline"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:281
+#: src/features/slicing/components/SlicingPanel.tsx:282
 msgid "{rate} layers/s"
 msgstr ""
 
@@ -393,11 +393,11 @@ msgstr ""
 msgid "{size} · {polygons}"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:175
+#: src/features/slicing/components/SlicingPanel.tsx:176
 msgid "{steps}x Coverage"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:171
+#: src/features/slicing/components/SlicingPanel.tsx:172
 msgid "{steps}x ZAA Samples"
 msgstr ""
 
@@ -587,7 +587,7 @@ msgid "<0>{currentPrinterName}</0> does not have the materials this scene uses. 
 msgstr ""
 
 #. {excludedVisibleModelCount} is always 2 or more; the singular case is its own message.
-#: src/features/slicing/components/SlicingPanel.tsx:3308
+#: src/features/slicing/components/SlicingPanel.tsx:3315
 msgid "<0>{excludedVisibleModelCount}</0> visible models outside the build volume will be excluded from this slice."
 msgstr ""
 
@@ -601,7 +601,7 @@ msgid "<0>{newPrinterName}</0> shares them, but its tanks are not assigned. Assi
 msgstr ""
 
 #. {overwriteCollisionCount} is always 2 or more; the singular case is its own message.
-#: src/features/slicing/components/SlicingPanel.tsx:3347
+#: src/features/slicing/components/SlicingPanel.tsx:3354
 msgid "<0>{overwriteCollisionCount}</0> files this run writes are already in that folder. Slicing replaces them."
 msgstr ""
 
@@ -647,7 +647,7 @@ msgstr "~{mins} min"
 msgid "1-2-3-4 across, then the next row. Adding a bed never moves the ones already placed."
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:1528
+#: src/features/slicing/components/SlicingPanel.tsx:1529
 msgid "2D Blur"
 msgstr ""
 
@@ -683,7 +683,7 @@ msgstr ""
 msgid "A cut needs at least one loop."
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:3345
+#: src/features/slicing/components/SlicingPanel.tsx:3352
 msgid "A file this run writes is already in that folder. Slicing replaces it."
 msgstr ""
 
@@ -715,7 +715,7 @@ msgstr ""
 #. Badge next to the currently-selected printer in the fleet list (adjective describing the device, e.g. "the active one").
 #: src/components/controls/IslandListCard.tsx:129
 #: src/components/layout/TopBar.tsx:979
-#: src/features/slicing/components/SlicingPanel.tsx:2760
+#: src/features/slicing/components/SlicingPanel.tsx:2767
 msgid "Active"
 msgstr "Actif"
 
@@ -933,11 +933,11 @@ msgid "All Fields"
 msgstr ""
 
 #: src/features/export/components/ExportPanel.tsx:78
-#: src/features/slicing/components/SlicingPanel.tsx:234
+#: src/features/slicing/components/SlicingPanel.tsx:235
 msgid "All Plates"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:1940
+#: src/features/slicing/components/SlicingPanel.tsx:1942
 msgid "All visible models are outside the build volume."
 msgstr ""
 
@@ -1006,7 +1006,7 @@ msgstr ""
 msgid "Anchor"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2595
+#: src/features/slicing/components/SlicingPanel.tsx:2602
 msgid "Anti-Aliasing"
 msgstr ""
 
@@ -1032,7 +1032,7 @@ msgstr ""
 msgid "Apply"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:3096
+#: src/features/slicing/components/SlicingPanel.tsx:3103
 msgid "Apply for Session"
 msgstr ""
 
@@ -1203,7 +1203,7 @@ msgstr ""
 #: src/components/printers/SetupMethodChooser.tsx:28
 #: src/components/settings/PerformanceSettingsTab.tsx:225
 #: src/features/hole-punching/HolePunchPanel.tsx:125
-#: src/features/slicing/components/SlicingPanel.tsx:2601
+#: src/features/slicing/components/SlicingPanel.tsx:2608
 msgid "Auto"
 msgstr ""
 
@@ -1238,7 +1238,7 @@ msgstr ""
 msgid "Auto depth requires a hollowed model or hollow preview."
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2596
+#: src/features/slicing/components/SlicingPanel.tsx:2603
 msgid "Auto derives slice settings from your printer resolution and material layer height. Expert lets you jump to material AA settings or apply a temporary session override."
 msgstr ""
 
@@ -1471,7 +1471,7 @@ msgstr ""
 msgid "Background gradient"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:3132
+#: src/features/slicing/components/SlicingPanel.tsx:3139
 msgid "Background Pipeline"
 msgstr ""
 
@@ -1540,7 +1540,7 @@ msgstr ""
 msgid "Backups are stored in your own private GitHub repository. DragonFruit does not run a central backup server and does not keep a copy of your backup data outside your repository."
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:798
+#: src/features/slicing/components/SlicingPanel.tsx:799
 msgid "Balanced"
 msgstr ""
 
@@ -1582,7 +1582,7 @@ msgstr ""
 msgid "Binary"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:1513
+#: src/features/slicing/components/SlicingPanel.tsx:1514
 msgid "Binary Base"
 msgstr ""
 
@@ -1602,7 +1602,7 @@ msgstr ""
 msgid "Blockers"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2696
+#: src/features/slicing/components/SlicingPanel.tsx:2703
 msgid "Blur"
 msgstr ""
 
@@ -1786,7 +1786,7 @@ msgstr ""
 msgid "Busy…"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2742
+#: src/features/slicing/components/SlicingPanel.tsx:2749
 msgid "Bypassed"
 msgstr ""
 
@@ -1847,10 +1847,10 @@ msgstr ""
 #: src/features/slicing/components/LutCurveEditor.tsx:1507
 #: src/features/slicing/components/LutCurveEditor.tsx:1650
 #: src/features/slicing/components/LutCurveEditor.tsx:1744
-#: src/features/slicing/components/SlicingPanel.tsx:2986
-#: src/features/slicing/components/SlicingPanel.tsx:3077
-#: src/features/slicing/components/SlicingPanel.tsx:3293
-#: src/features/slicing/components/SlicingPanel.tsx:3332
+#: src/features/slicing/components/SlicingPanel.tsx:2993
+#: src/features/slicing/components/SlicingPanel.tsx:3084
+#: src/features/slicing/components/SlicingPanel.tsx:3300
+#: src/features/slicing/components/SlicingPanel.tsx:3339
 #: src/features/updater/UpdateCheckerSection.tsx:265
 #: src/supports/Settings/components/PresetSelector.tsx:835
 #: src/supports/Settings/components/PresetSelector.tsx:878
@@ -1893,7 +1893,7 @@ msgstr ""
 msgid "Cancel restore"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:3214
+#: src/features/slicing/components/SlicingPanel.tsx:3221
 msgid "Cancel Slicing"
 msgstr ""
 
@@ -1910,12 +1910,12 @@ msgstr ""
 msgid "Canceling…"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:206
-#: src/features/slicing/components/SlicingPanel.tsx:3164
+#: src/features/slicing/components/SlicingPanel.tsx:207
+#: src/features/slicing/components/SlicingPanel.tsx:3171
 msgid "Cancelled"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:207
+#: src/features/slicing/components/SlicingPanel.tsx:208
 msgid "Cancelling"
 msgstr ""
 
@@ -2025,8 +2025,8 @@ msgstr ""
 msgid "Choose a printer to add"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:1958
-#: src/features/slicing/components/SlicingPanel.tsx:2325
+#: src/features/slicing/components/SlicingPanel.tsx:1961
+#: src/features/slicing/components/SlicingPanel.tsx:2332
 msgid "Choose a valid filename pattern."
 msgstr ""
 
@@ -2050,7 +2050,7 @@ msgstr ""
 msgid "Choose printer"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2877
+#: src/features/slicing/components/SlicingPanel.tsx:2884
 msgid "Choose slice action"
 msgstr ""
 
@@ -2123,7 +2123,7 @@ msgid "Clear"
 msgstr ""
 
 #: src/features/slicing/components/LutCurveEditor.tsx:1571
-#: src/features/slicing/components/SlicingPanel.tsx:1091
+#: src/features/slicing/components/SlicingPanel.tsx:1092
 msgctxt "Resin type"
 msgid "Clear"
 msgstr ""
@@ -2158,7 +2158,7 @@ msgctxt "Undo history entry"
 msgid "Clear hollowing"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:3068
+#: src/features/slicing/components/SlicingPanel.tsx:3075
 msgid "Clear Override"
 msgstr ""
 
@@ -2170,7 +2170,7 @@ msgstr ""
 msgid "Clear Selection"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2780
+#: src/features/slicing/components/SlicingPanel.tsx:2787
 msgid "Clear Session Override"
 msgstr ""
 
@@ -2268,7 +2268,7 @@ msgstr ""
 msgid "Close DragonFruit now?"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2960
+#: src/features/slicing/components/SlicingPanel.tsx:2967
 msgid "Close material anti-aliasing settings"
 msgstr ""
 
@@ -2289,9 +2289,9 @@ msgstr ""
 #: src/components/settings/PluginsSettingsTab.tsx:1201
 #: src/components/settings/PluginsSettingsTab.tsx:1324
 #: src/components/settings/PluginsSettingsTab.tsx:1400
-#: src/features/slicing/components/SlicingPanel.tsx:3242
-#: src/features/slicing/components/SlicingPanel.tsx:3283
-#: src/features/slicing/components/SlicingPanel.tsx:3322
+#: src/features/slicing/components/SlicingPanel.tsx:3249
+#: src/features/slicing/components/SlicingPanel.tsx:3290
+#: src/features/slicing/components/SlicingPanel.tsx:3329
 msgid "Close modal"
 msgstr ""
 
@@ -2311,7 +2311,7 @@ msgstr ""
 msgid "Close OAuth setup"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:3223
+#: src/features/slicing/components/SlicingPanel.tsx:3230
 msgid "Close Plate"
 msgstr ""
 
@@ -2352,7 +2352,7 @@ msgstr ""
 msgid "Close scene import placement prompt"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:3033
+#: src/features/slicing/components/SlicingPanel.tsx:3040
 msgid "Close session anti-aliasing override"
 msgstr ""
 
@@ -2844,7 +2844,7 @@ msgstr ""
 msgid "Count"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:1527
+#: src/features/slicing/components/SlicingPanel.tsx:1528
 msgid "Coverage"
 msgstr ""
 
@@ -2909,7 +2909,7 @@ msgstr ""
 msgid "Creating new repository: {repoName}"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:797
+#: src/features/slicing/components/SlicingPanel.tsx:798
 msgid "Crisp text and details."
 msgstr ""
 
@@ -2941,12 +2941,12 @@ msgstr ""
 msgid "Current arrange algorithm"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:3026
+#: src/features/slicing/components/SlicingPanel.tsx:3033
 msgid "Current material"
 msgstr ""
 
 #: src/features/export/components/ExportPanel.tsx:79
-#: src/features/slicing/components/SlicingPanel.tsx:235
+#: src/features/slicing/components/SlicingPanel.tsx:236
 msgid "Current Plate"
 msgstr ""
 
@@ -3079,7 +3079,7 @@ msgstr ""
 msgid "Decrease minimum alpha"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2577
+#: src/features/slicing/components/SlicingPanel.tsx:2584
 msgid "Decrease offline layer height"
 msgstr ""
 
@@ -3373,7 +3373,7 @@ msgstr ""
 msgid "Disable Sideloading"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:796
+#: src/features/slicing/components/SlicingPanel.tsx:797
 msgid "Disabled"
 msgstr ""
 
@@ -3647,7 +3647,7 @@ msgstr ""
 msgid "Edge Fillet"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2742
+#: src/features/slicing/components/SlicingPanel.tsx:2749
 msgid "Edit"
 msgstr ""
 
@@ -3671,11 +3671,11 @@ msgstr ""
 msgid "Edit LUT Curve"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2504
+#: src/features/slicing/components/SlicingPanel.tsx:2511
 msgid "Edit material profile"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2486
+#: src/features/slicing/components/SlicingPanel.tsx:2493
 msgid "Edit printer profile"
 msgstr ""
 
@@ -3713,7 +3713,7 @@ msgstr "Menu contextuel de l'éditeur"
 msgid "Editor tools"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:3203
+#: src/features/slicing/components/SlicingPanel.tsx:3210
 msgid "Elapsed {slicingElapsedLabel}"
 msgstr ""
 
@@ -3791,7 +3791,7 @@ msgstr ""
 msgid "Encoded layer settings"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:1257
+#: src/features/slicing/components/SlicingPanel.tsx:1258
 msgid "Encoded Layers"
 msgstr ""
 
@@ -3800,11 +3800,11 @@ msgctxt "plugin capability"
 msgid "Encoder"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:203
+#: src/features/slicing/components/SlicingPanel.tsx:204
 msgid "Encoding"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2542
+#: src/features/slicing/components/SlicingPanel.tsx:2549
 msgid "Engine"
 msgstr ""
 
@@ -3849,7 +3849,7 @@ msgstr ""
 msgid "Est. {estimatedTimeLabel} • {usedMaterialLabel}"
 msgstr "Est. {estimatedTimeLabel} • {usedMaterialLabel}"
 
-#: src/features/slicing/components/SlicingPanel.tsx:2532
+#: src/features/slicing/components/SlicingPanel.tsx:2539
 msgid "Est. Print Time"
 msgstr ""
 
@@ -3868,7 +3868,7 @@ msgstr ""
 msgid "Est. resin:"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2528
+#: src/features/slicing/components/SlicingPanel.tsx:2535
 msgid "Est. Volume"
 msgstr ""
 
@@ -3945,7 +3945,7 @@ msgstr ""
 msgid "Experiments disclaimer"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2601
+#: src/features/slicing/components/SlicingPanel.tsx:2608
 msgid "Expert"
 msgstr ""
 
@@ -4028,7 +4028,7 @@ msgstr ""
 msgid "Factory presets will be reset and user presets will be unpinned."
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:3165
+#: src/features/slicing/components/SlicingPanel.tsx:3172
 msgid "Failed"
 msgstr ""
 
@@ -4177,11 +4177,11 @@ msgstr ""
 msgid "File-type import"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2554
+#: src/features/slicing/components/SlicingPanel.tsx:2561
 msgid "Filename settings"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:3317
+#: src/features/slicing/components/SlicingPanel.tsx:3324
 msgid "Files will be overwritten"
 msgstr ""
 
@@ -4221,7 +4221,7 @@ msgstr ""
 msgid "Fine supports for delicate features"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:3214
+#: src/features/slicing/components/SlicingPanel.tsx:3221
 msgid "Finishing…"
 msgstr ""
 
@@ -4449,7 +4449,7 @@ msgstr ""
 msgid "Graphics performance warning"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2697
+#: src/features/slicing/components/SlicingPanel.tsx:2704
 msgid "Grey"
 msgstr ""
 
@@ -4816,7 +4816,7 @@ msgstr ""
 
 #: src/components/organisms/modals/PrintingModals.tsx:1437
 #: src/components/organisms/modals/PrintingModals.tsx:1779
-#: src/features/slicing/components/SlicingPanel.tsx:201
+#: src/features/slicing/components/SlicingPanel.tsx:202
 msgid "Idle"
 msgstr ""
 
@@ -4965,7 +4965,7 @@ msgstr ""
 msgid "Increase minimum alpha"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2578
+#: src/features/slicing/components/SlicingPanel.tsx:2585
 msgid "Increase offline layer height"
 msgstr ""
 
@@ -5237,12 +5237,12 @@ msgstr ""
 msgid "JSON loaded. Now select the original STL file."
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2841
-#: src/features/slicing/components/SlicingPanel.tsx:3262
+#: src/features/slicing/components/SlicingPanel.tsx:2848
+#: src/features/slicing/components/SlicingPanel.tsx:3269
 msgid "Just Slice"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:3271
+#: src/features/slicing/components/SlicingPanel.tsx:3278
 msgid "Just Slice runs a preview on this computer and does not send anything to the printer."
 msgstr ""
 
@@ -5425,7 +5425,7 @@ msgstr "Couche 0 sur 0. On vit dangereusement."
 msgid "Layer height"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2522
+#: src/features/slicing/components/SlicingPanel.tsx:2529
 msgid "Layer Height"
 msgstr ""
 
@@ -5463,7 +5463,7 @@ msgstr ""
 
 #. Sort order for the island list: by layer span. One of three narrow buttons (ID / Volume / Layers).
 #: src/components/controls/IslandListCard.tsx:177
-#: src/features/slicing/components/SlicingPanel.tsx:2518
+#: src/features/slicing/components/SlicingPanel.tsx:2525
 msgid "Layers"
 msgstr ""
 
@@ -5706,7 +5706,7 @@ msgstr ""
 msgid "Loading recent print files…"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:1743
+#: src/features/slicing/components/SlicingPanel.tsx:1744
 msgid "Loading remote material…"
 msgstr ""
 
@@ -5854,7 +5854,7 @@ msgstr ""
 msgid "Low-glare surfaces for late-night printing."
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:187
+#: src/features/slicing/components/SlicingPanel.tsx:188
 msgid "LUT: {curveName}"
 msgstr ""
 
@@ -5941,12 +5941,12 @@ msgstr ""
 
 #: src/app/page.tsx:2943
 #: src/features/slicing/components/SliceFilenameFormatEditor.tsx:52
-#: src/features/slicing/components/SlicingPanel.tsx:2507
+#: src/features/slicing/components/SlicingPanel.tsx:2514
 msgid "Material"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2945
-#: src/features/slicing/components/SlicingPanel.tsx:2950
+#: src/features/slicing/components/SlicingPanel.tsx:2952
+#: src/features/slicing/components/SlicingPanel.tsx:2957
 msgid "Material Anti-Aliasing Settings"
 msgstr ""
 
@@ -5954,7 +5954,7 @@ msgstr ""
 msgid "Material Profile"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2740
+#: src/features/slicing/components/SlicingPanel.tsx:2747
 msgid "Material Profile Settings"
 msgstr ""
 
@@ -6216,7 +6216,7 @@ msgid "mm"
 msgstr ""
 
 #: src/features/hollowing/HollowingPanel.tsx:145
-#: src/features/slicing/components/SlicingPanel.tsx:2694
+#: src/features/slicing/components/SlicingPanel.tsx:2701
 msgid "Mode"
 msgstr ""
 
@@ -6305,7 +6305,7 @@ msgstr ""
 msgid "Models context menu"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:3278
+#: src/features/slicing/components/SlicingPanel.tsx:3285
 msgid "Models Outside Build Volume"
 msgstr ""
 
@@ -6424,7 +6424,7 @@ msgstr ""
 #. Material value for a printer whose resin is split across tanks.
 #: src/app/page.tsx:3797
 #: src/components/controls/ModelStatsCard.tsx:157
-#: src/features/slicing/components/SlicingPanel.tsx:1735
+#: src/features/slicing/components/SlicingPanel.tsx:1736
 msgid "Multi-Tank"
 msgstr ""
 
@@ -6481,7 +6481,7 @@ msgstr ""
 msgid "Network Settings"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2583
+#: src/features/slicing/components/SlicingPanel.tsx:2590
 msgid "Network unavailable."
 msgstr ""
 
@@ -6566,7 +6566,7 @@ msgstr ""
 msgid "No {presetName} printers found on the network."
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:1511
+#: src/features/slicing/components/SlicingPanel.tsx:1512
 msgid "No AA"
 msgstr ""
 
@@ -6601,8 +6601,8 @@ msgstr ""
 msgid "No connected printer is available for upload."
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:1518
-#: src/features/slicing/components/SlicingPanel.tsx:1520
+#: src/features/slicing/components/SlicingPanel.tsx:1519
+#: src/features/slicing/components/SlicingPanel.tsx:1521
 msgid "No Edge Blur"
 msgstr ""
 
@@ -6623,7 +6623,7 @@ msgstr ""
 msgid "No generated file yet"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:1530
+#: src/features/slicing/components/SlicingPanel.tsx:1531
 msgid "No Gray Map"
 msgstr ""
 
@@ -6654,7 +6654,7 @@ msgstr ""
 msgid "No matching material profile found on this printer."
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:1751
+#: src/features/slicing/components/SlicingPanel.tsx:1752
 msgid "No material selected"
 msgstr ""
 
@@ -6667,7 +6667,7 @@ msgstr ""
 msgid "No meshes loaded yet. Import a model first, then hop back to Export."
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2459
+#: src/features/slicing/components/SlicingPanel.tsx:2466
 msgid "No meshes loaded yet. Import a model first, then return to Slicing."
 msgstr ""
 
@@ -6715,8 +6715,8 @@ msgstr ""
 msgid "No printer profiles."
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2490
-#: src/features/slicing/components/SlicingPanel.tsx:2491
+#: src/features/slicing/components/SlicingPanel.tsx:2497
+#: src/features/slicing/components/SlicingPanel.tsx:2498
 msgid "No printer selected"
 msgstr ""
 
@@ -6781,7 +6781,7 @@ msgstr ""
 msgid "No update available"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:1941
+#: src/features/slicing/components/SlicingPanel.tsx:1943
 msgid "No visible models available for slicing."
 msgstr ""
 
@@ -6933,11 +6933,11 @@ msgstr ""
 msgid "Offline"
 msgstr "Hors ligne"
 
-#: src/features/slicing/components/SlicingPanel.tsx:2562
+#: src/features/slicing/components/SlicingPanel.tsx:2569
 msgid "Offline Layer Height"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2576
+#: src/features/slicing/components/SlicingPanel.tsx:2583
 msgid "Offline layer height override in micrometers"
 msgstr ""
 
@@ -7039,7 +7039,7 @@ msgstr ""
 msgid "One or more models have hole punches that haven’t been applied. Hole punches must be baked into the geometry before slicing or they will not appear in the output."
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:3306
+#: src/features/slicing/components/SlicingPanel.tsx:3313
 msgid "One visible model outside the build volume will be excluded from this slice."
 msgstr ""
 
@@ -7051,7 +7051,7 @@ msgstr ""
 msgid "Online"
 msgstr "En ligne"
 
-#: src/features/slicing/components/SlicingPanel.tsx:3279
+#: src/features/slicing/components/SlicingPanel.tsx:3286
 msgid "Only printable models will be sliced"
 msgstr ""
 
@@ -7071,7 +7071,7 @@ msgid "Opacity"
 msgstr ""
 
 #: src/features/slicing/components/LutCurveEditor.tsx:1571
-#: src/features/slicing/components/SlicingPanel.tsx:1091
+#: src/features/slicing/components/SlicingPanel.tsx:1092
 msgctxt "Resin type"
 msgid "Opaque"
 msgstr ""
@@ -7123,7 +7123,7 @@ msgid "Open in UVTools"
 msgstr ""
 
 #: src/components/controls/ModelStatsCard.tsx:410
-#: src/features/slicing/components/SlicingPanel.tsx:2505
+#: src/features/slicing/components/SlicingPanel.tsx:2512
 msgid "Open material profiles"
 msgstr ""
 
@@ -7145,7 +7145,7 @@ msgid "Open printer monitor"
 msgstr "Ouvrir le moniteur d'imprimante"
 
 #: src/components/controls/ModelStatsCard.tsx:395
-#: src/features/slicing/components/SlicingPanel.tsx:2487
+#: src/features/slicing/components/SlicingPanel.tsx:2494
 msgid "Open printer profiles"
 msgstr ""
 
@@ -7157,7 +7157,7 @@ msgstr ""
 msgid "Open scene…"
 msgstr "Ouvrir une scène…"
 
-#: src/features/slicing/components/SlicingPanel.tsx:3255
+#: src/features/slicing/components/SlicingPanel.tsx:3262
 msgid "Open Settings..."
 msgstr ""
 
@@ -7165,7 +7165,7 @@ msgstr ""
 msgid "Open the Hollow tool to apply the hollowing, or continue and supports will follow the current mesh."
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:205
+#: src/features/slicing/components/SlicingPanel.tsx:206
 msgid "Opening"
 msgstr ""
 
@@ -7232,7 +7232,7 @@ msgstr ""
 msgid "Other Printers"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:3277
+#: src/features/slicing/components/SlicingPanel.tsx:3284
 msgid "Out-of-bounds models will be excluded"
 msgstr ""
 
@@ -7241,11 +7241,11 @@ msgstr ""
 msgid "Outer"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2536
+#: src/features/slicing/components/SlicingPanel.tsx:2543
 msgid "Output"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2551
+#: src/features/slicing/components/SlicingPanel.tsx:2558
 msgid "Output filename"
 msgstr ""
 
@@ -7289,7 +7289,7 @@ msgstr ""
 msgid "Overlap Radius: 1"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2742
+#: src/features/slicing/components/SlicingPanel.tsx:2749
 msgid "Override On"
 msgstr ""
 
@@ -7298,11 +7298,11 @@ msgstr ""
 msgid "Overview"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:3338
+#: src/features/slicing/components/SlicingPanel.tsx:3345
 msgid "Overwrite and Slice"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:3318
+#: src/features/slicing/components/SlicingPanel.tsx:3325
 msgid "Overwrite Existing Files?"
 msgstr ""
 
@@ -7477,11 +7477,11 @@ msgstr ""
 msgid "Pin to Slot"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:3172
+#: src/features/slicing/components/SlicingPanel.tsx:3179
 msgid "Pipeline Stage"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:1258
+#: src/features/slicing/components/SlicingPanel.tsx:1259
 msgid "Pipeline Units"
 msgstr ""
 
@@ -7667,7 +7667,7 @@ msgstr ""
 msgid "Prepare"
 msgstr "Préparer"
 
-#: src/features/slicing/components/SlicingPanel.tsx:202
+#: src/features/slicing/components/SlicingPanel.tsx:203
 msgid "Preparing"
 msgstr ""
 
@@ -7804,7 +7804,7 @@ msgstr ""
 #: src/components/organisms/modals/PrintingModals.tsx:855
 #: src/features/printing/components/PrintingPanel.tsx:134
 #: src/features/slicing/components/SliceFilenameFormatEditor.tsx:50
-#: src/features/slicing/components/SlicingPanel.tsx:2489
+#: src/features/slicing/components/SlicingPanel.tsx:2496
 msgid "Printer"
 msgstr "Imprimante"
 
@@ -7836,11 +7836,11 @@ msgid "Printer monitor"
 msgstr ""
 
 #: src/components/settings/ProfileSettingsModal.tsx:4910
-#: src/features/slicing/components/SlicingPanel.tsx:3236
+#: src/features/slicing/components/SlicingPanel.tsx:3243
 msgid "Printer not connected"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:3237
+#: src/features/slicing/components/SlicingPanel.tsx:3244
 msgid "Printer Not Connected"
 msgstr ""
 
@@ -7894,12 +7894,12 @@ msgstr ""
 msgid "Printer webcam preview"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:798
+#: src/features/slicing/components/SlicingPanel.tsx:799
 msgid "Printer-aware smoothing."
 msgstr ""
 
 #: src/features/slicing/components/SliceFilenameFormatEditor.tsx:97
-msgid "Printer, timestamp, material, layer height in mm or µm, plate index, and plate name. Plate numbers are added automatically when the pattern omits the index."
+msgid "Printer, timestamp, material, layer height in mm or µm, plate index, and plate name. Plate numbers are added automatically only when a multi-plate batch export would otherwise produce duplicate filenames."
 msgstr ""
 
 #: src/components/controls/ModelStatsCard.tsx:385
@@ -7979,7 +7979,7 @@ msgstr ""
 msgid "Profiles"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:3182
+#: src/features/slicing/components/SlicingPanel.tsx:3189
 msgid "Progress"
 msgstr ""
 
@@ -8076,7 +8076,7 @@ msgstr ""
 msgid "Raw light-off delay calculator"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:796
+#: src/features/slicing/components/SlicingPanel.tsx:797
 msgid "Raw masks only."
 msgstr ""
 
@@ -8101,8 +8101,8 @@ msgstr ""
 msgid "Reading settings from generated file…"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:204
-#: src/features/slicing/components/SlicingPanel.tsx:3162
+#: src/features/slicing/components/SlicingPanel.tsx:205
+#: src/features/slicing/components/SlicingPanel.tsx:3169
 msgid "Ready"
 msgstr ""
 
@@ -8297,7 +8297,7 @@ msgstr ""
 msgid "Remind me later"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:1744
+#: src/features/slicing/components/SlicingPanel.tsx:1745
 msgid "Remote"
 msgstr ""
 
@@ -8309,7 +8309,7 @@ msgstr ""
 msgid "Remote backup is newer. Choose restore or force sync."
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2565
+#: src/features/slicing/components/SlicingPanel.tsx:2572
 msgid "Remote material unavailable."
 msgstr ""
 
@@ -8948,7 +8948,7 @@ msgstr "Lancez le laminage dans Exporter pour déverrouiller l'aperçu Impressio
 msgid "Run TypeScript scanline scan"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:3160
+#: src/features/slicing/components/SlicingPanel.tsx:3167
 msgid "Running"
 msgstr ""
 
@@ -8964,7 +8964,7 @@ msgstr ""
 msgid "Sample per-vertex color data when available."
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2695
+#: src/features/slicing/components/SlicingPanel.tsx:2702
 msgid "Samples"
 msgstr ""
 
@@ -9002,7 +9002,7 @@ msgstr ""
 msgid "Save Loaded Scene"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2999
+#: src/features/slicing/components/SlicingPanel.tsx:3006
 msgid "Save Material"
 msgstr ""
 
@@ -9297,7 +9297,7 @@ msgstr ""
 msgid "Select a LocalStorage key from the left to view its value."
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2584
+#: src/features/slicing/components/SlicingPanel.tsx:2591
 msgid "Select a matching material during import instead."
 msgstr ""
 
@@ -9305,7 +9305,7 @@ msgstr ""
 msgid "Select a matching material profile before upload."
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:1934
+#: src/features/slicing/components/SlicingPanel.tsx:1936
 msgid "Select a material profile first."
 msgstr ""
 
@@ -9317,7 +9317,7 @@ msgstr ""
 msgid "Select a model to arrange selected"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:1929
+#: src/features/slicing/components/SlicingPanel.tsx:1931
 msgid "Select a printer profile first."
 msgstr ""
 
@@ -9515,7 +9515,7 @@ msgid "Send to Printer"
 msgstr ""
 
 #: src/features/printing/components/PrintingPanel.tsx:305
-#: src/features/slicing/components/SlicingPanel.tsx:2839
+#: src/features/slicing/components/SlicingPanel.tsx:2846
 msgid "Send to UVTools"
 msgstr ""
 
@@ -9543,16 +9543,16 @@ msgstr ""
 msgid "Separating surfaces that share an edge"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:3018
-#: src/features/slicing/components/SlicingPanel.tsx:3023
+#: src/features/slicing/components/SlicingPanel.tsx:3025
+#: src/features/slicing/components/SlicingPanel.tsx:3030
 msgid "Session Anti-Aliasing Override"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:1096
+#: src/features/slicing/components/SlicingPanel.tsx:1097
 msgid "Session Override active"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2758
+#: src/features/slicing/components/SlicingPanel.tsx:2765
 msgid "Session Overrides"
 msgstr ""
 
@@ -9626,7 +9626,7 @@ msgstr ""
 msgid "Shared with {machineNames}"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:797
+#: src/features/slicing/components/SlicingPanel.tsx:798
 msgid "Sharp"
 msgstr ""
 
@@ -9843,15 +9843,15 @@ msgstr ""
 msgid "Slack between tenon and mortise, on every face. 0 = press fit (needs force). 0.1mm is a slide fit on a well-calibrated printer; raise it if the halves won't go together."
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2837
+#: src/features/slicing/components/SlicingPanel.tsx:2844
 msgid "Slice & Print"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2836
+#: src/features/slicing/components/SlicingPanel.tsx:2843
 msgid "Slice & Upload"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2865
+#: src/features/slicing/components/SlicingPanel.tsx:2872
 msgid "Slice All"
 msgstr ""
 
@@ -9863,15 +9863,15 @@ msgstr ""
 msgid "Slice first to generate a print file"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2809
+#: src/features/slicing/components/SlicingPanel.tsx:2816
 msgid "Slice plates"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:3299
+#: src/features/slicing/components/SlicingPanel.tsx:3306
 msgid "Slice Printable Models"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2834
+#: src/features/slicing/components/SlicingPanel.tsx:2841
 msgid "Slice to File"
 msgstr ""
 
@@ -9879,7 +9879,7 @@ msgstr ""
 msgid "Sliced files"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:1255
+#: src/features/slicing/components/SlicingPanel.tsx:1256
 msgid "Sliced Layers"
 msgstr ""
 
@@ -9889,8 +9889,8 @@ msgstr ""
 
 #: src/components/scene/scanProgressMessages.ts:20
 #: src/components/settings/SettingsModal.tsx:1268
-#: src/features/slicing/components/SlicingPanel.tsx:2453
-#: src/features/slicing/components/SlicingPanel.tsx:2472
+#: src/features/slicing/components/SlicingPanel.tsx:2460
+#: src/features/slicing/components/SlicingPanel.tsx:2479
 msgid "Slicing"
 msgstr ""
 
@@ -9914,11 +9914,11 @@ msgstr "Laminage en cours. Les actions de la barre supérieure sont temporaireme
 msgid "Slicing islands and suspended areas detected from layer contours"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:3135
+#: src/features/slicing/components/SlicingPanel.tsx:3142
 msgid "Slicing Plate"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:3116
+#: src/features/slicing/components/SlicingPanel.tsx:3123
 msgid "Slicing progress"
 msgstr ""
 
@@ -9926,7 +9926,7 @@ msgstr ""
 msgid "Slicing Time"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2864
+#: src/features/slicing/components/SlicingPanel.tsx:2871
 msgid "Slicing…"
 msgstr ""
 
@@ -9947,7 +9947,7 @@ msgstr ""
 msgid "Smooth"
 msgstr "Lisser"
 
-#: src/features/slicing/components/SlicingPanel.tsx:799
+#: src/features/slicing/components/SlicingPanel.tsx:800
 msgctxt "Anti-aliasing preset"
 msgid "Smooth"
 msgstr ""
@@ -9987,7 +9987,7 @@ msgstr ""
 msgid "Snapshot restored to current local backup state."
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:799
+#: src/features/slicing/components/SlicingPanel.tsx:800
 msgid "Soft organic curves."
 msgstr ""
 
@@ -10024,7 +10024,7 @@ msgid "Sparse supports — the detail sizing band"
 msgstr ""
 
 #: src/components/organisms/modals/PrintingModals.tsx:901
-#: src/features/slicing/components/SlicingPanel.tsx:3187
+#: src/features/slicing/components/SlicingPanel.tsx:3194
 msgid "Speed"
 msgstr ""
 
@@ -10451,7 +10451,7 @@ msgstr ""
 msgid "Technical details"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2760
+#: src/features/slicing/components/SlicingPanel.tsx:2767
 msgid "Temporary"
 msgstr ""
 
@@ -10679,7 +10679,7 @@ msgstr ""
 msgid "The seam while the cursor is over it."
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:2794
+#: src/features/slicing/components/SlicingPanel.tsx:2801
 msgid "The selected Machine does not support AA at this time."
 msgstr ""
 
@@ -10833,7 +10833,7 @@ msgid "This printer works over the network only"
 msgstr ""
 
 #: src/components/settings/ProfileSettingsModal.tsx:4913
-#: src/features/slicing/components/SlicingPanel.tsx:3268
+#: src/features/slicing/components/SlicingPanel.tsx:3275
 msgid "This printer works over the network only. Connect it to upload or print."
 msgstr ""
 
@@ -11435,7 +11435,7 @@ msgstr ""
 msgid "Using existing repository: {repoName}"
 msgstr ""
 
-#: src/features/slicing/components/SlicingPanel.tsx:1098
+#: src/features/slicing/components/SlicingPanel.tsx:1099
 msgid "Using Material Settings"
 msgstr ""
 
